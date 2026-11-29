@@ -391,7 +391,10 @@ function ouvrirFeuille(choix, demande) {
   rendreVocal();
   f.append(
     el('div', { class: 'poignee' }),
-    el('h3', { style: { color: ch.c } }, ch.titre),
+    el('div', { class: 'tete-feuille' }, [
+      el('h3', { style: { color: ch.c } }, ch.titre),
+      el('button', { class: 'b-fermer', type: 'button', 'aria-label': 'Fermer', onclick: () => depiler() }, icone('non')),
+    ]),
     // v10 (29/11/2026, 21h47, JL : « Pas mettre la ligne courrier commercabt dans les menus oui non à revoir ») : plus de rappel du titre.
     el('div', { class: 'saisie' }, [zone]),
     blocVocal,
@@ -401,14 +404,27 @@ function ouvrirFeuille(choix, demande) {
     } }, ch.bouton),
   );
   f.hidden = false;
-  $('#voile').hidden = false;
+  // v10 (29/11/2026, 22h04, JL : « est ce possbiel de faire defiler un docuement en meme temps qu'on a ouvert le menu oui/non ? ») :
+  // document ouvert : pas de voile, le document reste à faire défiler au-dessus de la feuille (marge du bas à sa hauteur).
+  const surDocument = !$('#lecteur').hidden;
+  $('#voile').hidden = surDocument;
+  if (surDocument) {
+    document.body.classList.add('feuille-sur-doc');
+    const ajuster = () => { const v = $('#vue-doc'); if (v && !f.hidden) v.style.paddingBottom = (f.offsetHeight + 16) + 'px'; };
+    ajuster(); setTimeout(ajuster, 50);
+    if (window.ResizeObserver) { FEUILLE_RO = new ResizeObserver(ajuster); FEUILLE_RO.observe(f); }
+  }
   empiler(fermerFeuille);
 }
+let FEUILLE_RO = null;
 function vocalPossible() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) && !ENCADRE; }
 function arreterEnregistrement() { if (enreg && enreg.rec.state !== 'inactive') enreg.rec.stop(); }
 function fermerFeuille() {
   if (enreg) { try { enreg.rec.onstop = null; enreg.rec.stop(); enreg.flux.getTracks().forEach(t => t.stop()); clearInterval(enreg.minuterie); } catch (e) {} enreg = null; }
   $('#feuille').hidden = true; $('#voile').hidden = true;
+  if (FEUILLE_RO) { FEUILLE_RO.disconnect(); FEUILLE_RO = null; }
+  document.body.classList.remove('feuille-sur-doc');
+  const v = $('#vue-doc'); if (v) v.style.paddingBottom = '';
 }
 function duree(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
@@ -427,7 +443,9 @@ function enregistrer(d, choix, commentaire, vocal, depuisListe) {
     S.agenda.push(ajout);
   }
   derniere = { trace, idx, ajout, depuisListe };
+  S.local.set(d.id, { trace, t: Date.now() });
   SOURCE.decider(trace).catch(err => {
+    S.local.delete(d.id);
     if (derniere && derniere.trace === trace) derniere = null;
     const i = S.tranchees.indexOf(trace); if (i >= 0) S.tranchees.splice(i, 1);
     if (!S.demandes.includes(d)) S.demandes.splice(Math.min(idx, S.demandes.length), 0, d);
@@ -457,6 +475,7 @@ function decider(choix, commentaire, vocal) {
 function annulerDerniere() {
   if (!derniere) return;
   const { trace, idx, ajout, depuisListe } = derniere;
+  S.local.set(trace.demande.id, { trace, annule: true, t: Date.now() });
   SOURCE.annuler(trace).catch(err => toast("L'annulation n'est pas passée : " + (err.message === 'hors-ligne' ? 'pas de connexion.' : err.message)));
   S.tranchees.splice(S.tranchees.indexOf(trace), 1);
   S.demandes.splice(Math.min(idx, S.demandes.length), 0, trace.demande);

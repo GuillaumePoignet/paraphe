@@ -48,10 +48,25 @@ function appliquerEtat(j) {
   S.moi = j.moi;
   if (j.cleAlertes) S.cleAlertes = j.cleAlertes;
   S.archives = new Set(j.archives || []);
+  // v10 (29/11/2026, JL : « quand elle valide un arbitrage il doit partir automatiquement en histoirque, il faut pas que
+  // y'au un temps d'actualisation ») : un état du serveur demandé avant que la réponse y soit arrivée ne fait pas
+  // revenir la demande ; la décision prise ici reste affichée jusqu'à ce que le serveur la montre (2 minutes au plus).
   S.demandes = j.demandes || [];
   S.tranchees = (j.tranchees || []).map(d => ({ demande: d, choix: d.choix, commentaire: d.commentaire, le: d.tranche_le }));
   // L'état porte l'agenda de J-7 à J+20 ; les jours chargés en plus (défilement) sont gardés.
   const debut = ajouterJours(debutJour(maintenant()), -7);
+  const vu = new Set(S.tranchees.map(x => x.demande.id)), attente = new Set(S.demandes.map(x => x.id));
+  S.local.forEach((o, id) => {
+    const fini = o.annule ? !vu.has(id) : !attente.has(id) && vu.has(id);
+    if (fini || Date.now() - o.t > 120000) { S.local.delete(id); return; }
+    if (o.annule) {
+      S.tranchees = S.tranchees.filter(x => x.demande.id !== id);
+      if (!attente.has(id)) S.demandes.push(o.trace.demande);
+    } else {
+      S.demandes = S.demandes.filter(x => x.id !== id);
+      if (!vu.has(id)) S.tranchees.unshift(o.trace);
+    }
+  });
   if (!S.agenda.length) S.agenda = j.agenda || [];
   else fusionnerAgenda(j.agenda || [], debut, ajouterJours(debut, 28));
 }
