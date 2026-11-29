@@ -445,7 +445,7 @@ async function ecouterVocal(v, zone) {
   try {
     let url = v.url;
     if (!url && v.blob) url = v.url = URL.createObjectURL(v.blob);
-    if (!url) { const r = await SOURCE.lirePiece({ gid: v.gid }); url = v.url = URL.createObjectURL(new Blob([r.octets], { type: r.mime })); }
+    if (!url) { const r = await SOURCE.lirePiece({ gid: v.gid, fid: v.fid }); url = v.url = URL.createObjectURL(new Blob([r.octets], { type: r.mime })); }
     zone.innerHTML = '';
     const a = el('audio', { controls: true, src: url });
     zone.append(a);

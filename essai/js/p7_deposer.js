@@ -17,7 +17,8 @@
 // v8 (26/11/2026, arbitrage de JL : « 1 Go ») : au-delà de 10 Mo, le fichier part par morceaux
 // directement dans le Drive (SOURCE.envoyerGros) ; en dessous, par le script comme avant.
 const TAILLE_MAX = 1024 * 1024 * 1024;
-const SEUIL_DIRECT = 10 * 1024 * 1024;
+// v9 : avec le serveur OVH, tout fichier passe par l'envoi par morceaux (pas de limite de taille d'une requête).
+const SEUIL_DIRECT = (typeof CFG !== 'undefined' && CFG.api) ? 0 : 10 * 1024 * 1024;
 const RE_LIEN = /https?:\/\/[^\s<>"]+/g;
 
 function lireBase64(fichier) {

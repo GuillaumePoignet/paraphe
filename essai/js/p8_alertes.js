@@ -5,8 +5,9 @@
 // en trois étapes au lieu d'un message d'erreur.
 
 const CLE_ALERTES = 'adecider.alertes';
+// v9 (29/11/2026) : alertes standard du navigateur, envoyées par le serveur OVH (plus de Firebase).
 function alertesPossibles() {
-  return SOURCE.mode === 'serveur' && !!(CFG.firebase && CFG.vapid) && 'serviceWorker' in navigator && 'Notification' in window;
+  return SOURCE.mode === 'serveur' && !!CFG.api && 'serviceWorker' in navigator && 'Notification' in window && 'PushManager' in window;
 }
 function surIphone() { return /iPhone|iPad|iPod/.test(navigator.userAgent); }
 function horsEcranAccueil() {
@@ -34,7 +35,7 @@ function rendreAlerte() {
     else cloche('attend', () => { S.notifs = true; rendreAlerte(); toast('Alertes activées.'); });
     return;
   }
-  if (surIphone() && horsEcranAccueil() && CFG.firebase) { cloche('attend', ouvrirAideIphone); return; }
+  if (surIphone() && horsEcranAccueil() && (CFG.api || CFG.firebase)) { cloche('attend', ouvrirAideIphone); return; }
   if (!alertesPossibles()) return;
   if (Notification.permission === 'denied') {
     cloche('bloquee', () => toast('Les alertes sont bloquées pour cette appli. Pour les rétablir, passe par les réglages du téléphone.'));
@@ -61,30 +62,49 @@ function ouvrirAideIphone() {
   empiler(() => { f.hidden = true; $('#voile').hidden = true; });
 }
 
-async function jetonAlertes() {
-  const reg = await navigator.serviceWorker.register('sw.js');
-  await chargerScript('lib/firebase-app-compat.js');
-  await chargerScript('lib/firebase-messaging-compat.js');
-  const fb = window.firebase;
-  if (!fb.apps.length) fb.initializeApp(CFG.firebase);
-  const m = fb.messaging();
-  if (!ALERTES_ECOUTE) {
-    ALERTES_ECOUTE = true;
-    // Appli ouverte : pas d'alerte système, un message dans l'appli et une remise à jour.
-    m.onMessage(p => { const n = p.notification || {}; toast((n.title || 'Nouveau') + (n.body ? ' - ' + n.body : '')); SOURCE.recharger(); });
-  }
-  return m.getToken({ vapidKey: CFG.vapid, serviceWorkerRegistration: reg });
+function octetsCle(b64u) {
+  const t = b64u.replace(/-/g, '+').replace(/_/g, '/');
+  const brut = atob(t + '='.repeat((4 - t.length % 4) % 4));
+  return Uint8Array.from(brut, c => c.charCodeAt(0));
 }
+function b64uOctets(o) { let s = ''; new Uint8Array(o).forEach(c => { s += String.fromCharCode(c); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+
+// v9 : abonnement du téléphone, lié à la clé du serveur OVH. Un ancien abonnement (Firebase, v8) ou lié
+// à une autre clé est remplacé sans rien demander : l'autorisation déjà donnée suffit.
+async function abonnementAlertes() {
+  const reg = await navigator.serviceWorker.register('sw.js');
+  await navigator.serviceWorker.ready;
+  if (!S.cleAlertes) throw new Error("clé d'alerte pas encore reçue");
+  let ab = await reg.pushManager.getSubscription();
+  if (ab) {
+    const k = ab.options && ab.options.applicationServerKey;
+    if (!k || b64uOctets(k) !== S.cleAlertes) { try { await ab.unsubscribe(); } catch (e) {} ab = null; }
+  }
+  if (!ab) ab = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: octetsCle(S.cleAlertes) });
+  ecouterAlertes();
+  return ab.toJSON();
+}
+// Appli ouverte : l'alerte s'affiche aussi en message dans l'appli, qui se remet à jour.
 let ALERTES_ECOUTE = false;
+function ecouterAlertes() {
+  if (ALERTES_ECOUTE || !navigator.serviceWorker) return;
+  ALERTES_ECOUTE = true;
+  navigator.serviceWorker.addEventListener('message', ev => {
+    const m = ev.data || {};
+    if (m.type !== 'alerte') return;
+    toast((m.titre || 'Nouveau') + (m.corps ? ' - ' + m.corps : ''));
+    SOURCE.recharger();
+  });
+}
 
 async function activerAlertes() {
   try {
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') { toast('Alertes refusées. Tu pourras les activer plus tard.'); rendreAlerte(); return; }
-    const jeton = await jetonAlertes();
-    await SOURCE.abonner(jeton);
+    const ab = await abonnementAlertes();
+    await SOURCE.abonner(ab);
     ecrireLocal(CLE_ALERTES, 'oui');
-    ecrireLocal(CLE_ALERTES + '.jeton', jeton);
+    ecrireLocal(CLE_ALERTES + '.jeton', ab.endpoint);
     rendreAlerte();
     toast('Alertes activées sur ce téléphone.');
   } catch (e) {
@@ -92,14 +112,18 @@ async function activerAlertes() {
   }
 }
 
-// À chaque ouverture : le service de fond garde l'appli lisible sans réseau, et le
-// jeton d'alerte est renouvelé en silence s'il a changé.
+// À chaque ouverture : le service de fond garde l'appli lisible sans réseau, et l'abonnement
+// est renouvelé en silence s'il a changé (v9 : passage de Firebase au serveur OVH compris).
 async function preparerAlertes() {
   if (SOURCE.mode !== 'serveur' || !('serviceWorker' in navigator) || location.protocol === 'file:') return;
   try { await navigator.serviceWorker.register('sw.js'); } catch (e) { return; }
+  ecouterAlertes();
   if (!alertesPossibles() || Notification.permission !== 'granted' || lireLocal(CLE_ALERTES) !== 'oui') return;
+  // La clé du serveur arrive avec l'état : on attend le premier chargement (10 secondes au plus).
+  for (let i = 0; i < 20 && !S.cleAlertes; i++) await new Promise(ok => setTimeout(ok, 500));
+  if (!S.cleAlertes) return;
   try {
-    const jeton = await jetonAlertes();
-    if (jeton && jeton !== lireLocal(CLE_ALERTES + '.jeton')) { await SOURCE.abonner(jeton); ecrireLocal(CLE_ALERTES + '.jeton', jeton); }
+    const ab = await abonnementAlertes();
+    if (ab.endpoint !== lireLocal(CLE_ALERTES + '.jeton')) { await SOURCE.abonner(ab); ecrireLocal(CLE_ALERTES + '.jeton', ab.endpoint); }
   } catch (e) {}
 }

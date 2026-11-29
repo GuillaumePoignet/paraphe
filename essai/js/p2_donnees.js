@@ -146,5 +146,7 @@ const SOURCE = {
     fusionnerAgenda(liste, debut, ajouterJours(debut, jours));
   },
   async abonner() { return { ok: true }; },
+  // v9 : pas de vrai fichier derrière les exemples.
+  async lienFichier() { throw new Error("Version d'essai : pas de vrai fichier derrière cet exemple."); },
   deconnexion() {},
 };
