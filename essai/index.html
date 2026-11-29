@@ -29,17 +29,19 @@
   l'urgent, police IBM Plex Sans (licence libre OFL, servie par l'appli).
 -->
 <style>
-@font-face{font-family:"Plex";src:url("polices/plex-400.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:"Plex";src:url("polices/plex-600.woff2") format("woff2");font-weight:600 700;font-style:normal;font-display:swap}
 :root{
   --fond:#F4F5F8; --carte:#FFFFFF; --encre:#14213D; --doux:#5A6476; --ligne:#E1E4EA; --ligne-forte:#B9C0CB;
   --accent:#1F3A68; --accent-pale:#E8EDF5;
   --urgent:#C0262D; --urgent-pale:#FBEAEA;
   --oui:#1E6B45; --oui-pale:#E5F1EA; --non:#A8231C; --non-pale:#F7E6E5;
   --revoir:#8A5A00; --revoir-pale:#F8EFDC;
-  --rayon:12px; --rayon-p:8px;
-  --ombre:0 1px 2px rgba(20,33,61,.05),0 3px 10px rgba(20,33,61,.05);
-  --ui:"Plex",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  /* v10 (29/11/2026, JL : « Enleve les côté arrondis ia ») : angles droits partout ; seuls les ronds restent ronds. */
+  --rayon:0; --rayon-p:0;
+  /* v10 (29/11/2026, JL : « les traits et design trop ia ») : plus d'ombres ni de barres de couleur. */
+  --ombre:none;
+  /* v10 (29/11/2026, JL : « Changer la police de l'appli reprendre une police non ia genre celle d'instagram ») :
+     la police du téléphone, comme Instagram (San Francisco sur iPhone, Roboto sur Android). */
+  --ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --bas:env(safe-area-inset-bottom,0px);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -54,40 +56,47 @@ h1,h2,h3,p{margin:0}
 .colonnes{max-width:1280px;margin:0 auto;padding:calc(6px + env(safe-area-inset-top,0px)) 16px calc(70px + var(--bas))}
 .vue h2{font-size:21px;font-weight:700;margin:14px 2px 10px;display:flex;align-items:center;gap:8px;letter-spacing:-.01em}
 .vue h2 .actions{margin-left:auto;display:flex;align-items:center;gap:2px}
-.compte{background:var(--accent);color:#fff;font-size:13px;border-radius:999px;padding:1px 7px;font-weight:700}
+.compte{background:var(--accent);color:#fff;font-size:13px;border-radius:0;padding:1px 7px;font-weight:700}
 body.onglet-trancher #vue-agenda{display:none}
 body.onglet-agenda #vue-trancher{display:none}
 
 /* Onglets bas (téléphone) */
 .onglets{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(255,255,255,.97);border-top:1px solid var(--ligne);padding:4px 10px calc(4px + var(--bas));z-index:5}
 /* v7 (25/11/2026, JL : « La barre du bas beaucoup trop grosse ») : icône et libellé côte à côte, barre fine. */
-.onglets button{flex:1;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:7px;height:40px;padding:0;font-size:14.5px;font-weight:600;color:var(--doux);position:relative;border-radius:10px}
+.onglets button{flex:1;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:7px;height:40px;padding:0;font-size:14.5px;font-weight:600;color:var(--doux);position:relative;border-radius:0}
 .onglets button[aria-selected="true"]{background:var(--accent-pale)}
 .onglets button[aria-selected="true"]{color:var(--accent)}
 .onglets svg{width:19px;height:19px}
-.onglets .pastille{position:static;background:var(--accent);color:#fff;font-size:12px;border-radius:999px;padding:0 6px;font-weight:700;line-height:18px}
+.onglets .pastille{position:static;background:var(--accent);color:#fff;font-size:12px;border-radius:0;padding:0 6px;font-weight:700;line-height:18px}
 
 /* Cloche des alertes */
-.cloche{position:relative;width:38px;height:38px;display:grid;place-items:center;border-radius:var(--rayon);color:var(--doux)}
-.cloche svg{width:21px;height:21px}
-.cloche.active{color:var(--accent)}
-.cloche.attend::after{content:"";position:absolute;top:8px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--urgent)}
+/* v10 (29/11/2026, JL : « Mettre un petit 3 point en haut a droite pour menu avec deconection » ; « et les notif ») */
+.menu-zone{position:relative;display:inline-flex}
+.b-menu{position:relative;width:38px;height:38px;display:grid;place-items:center;color:var(--doux)}
+.b-menu svg{width:22px;height:22px}
+.b-menu.attend::after{content:"";position:absolute;top:8px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--urgent)}
+.menu{position:absolute;top:100%;right:0;z-index:40;min-width:230px;background:var(--carte);border:1px solid var(--ligne-forte);display:flex;flex-direction:column;padding:4px 0}
+.menu[hidden]{display:none}
+.m-item{display:flex;align-items:center;gap:10px;width:100%;padding:11px 14px;font-size:15.5px;font-weight:500;color:var(--encre);text-align:left;white-space:nowrap}
+.m-item+.m-item{border-top:1px solid var(--ligne)}
+.m-item svg{width:19px;height:19px;color:var(--doux)}
+.cloche.active svg{color:var(--accent)}
+.cloche.attend svg{color:var(--urgent)}
 
 /* Filtres par pôle (v5) */
 .filtres{display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap}
-.filtre{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--ligne);background:var(--carte);border-radius:999px;padding:7px 13px;font-size:14.5px;font-weight:600;color:var(--encre)}
+.filtre{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--ligne);background:var(--carte);border-radius:0;padding:7px 13px;font-size:14.5px;font-weight:600;color:var(--encre)}
 .filtre i{width:9px;height:9px;background:var(--c);border-radius:50%}
 .filtre .nb{color:var(--doux);font-weight:400}
 .filtre.actif{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c);background:color-mix(in srgb,var(--c) 7%,#fff)}
 
 /* Cartes de la liste */
 .carte{display:block;position:relative;background:var(--carte);border:1px solid var(--ligne);border-radius:var(--rayon);margin-bottom:10px;box-shadow:var(--ombre);overflow:hidden}
-.carte::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,var(--accent))}
-.carte.est-urgent{box-shadow:var(--ombre),inset 0 3px 0 var(--urgent)}
+.carte.est-urgent{border-color:var(--ligne-forte)}
 .corps-carte{display:block;width:100%;text-align:left;padding:14px 16px 12px}
 .ligne1{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
 .etiq{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
-.urgent-tag{background:var(--urgent);color:#fff;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:2px 7px;border-radius:999px}
+.urgent-tag{background:var(--urgent);color:#fff;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:2px 7px;border-radius:0}
 .pole{font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--c)}
 .type{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--doux)}
 .type svg{width:15px;height:15px}
@@ -111,7 +120,7 @@ body.onglet-agenda #vue-trancher{display:none}
 
 /* Pour info (v4) */
 .titre-info{font-size:15px;font-weight:700;color:var(--doux);margin:22px 2px 10px;display:flex;align-items:center;gap:8px;text-transform:uppercase;letter-spacing:.05em}
-.compte-info{background:var(--ligne);color:var(--doux);font-size:12.5px;border-radius:999px;padding:1px 7px;letter-spacing:0}
+.compte-info{background:var(--ligne);color:var(--doux);font-size:12.5px;border-radius:0;padding:1px 7px;letter-spacing:0}
 .carte-info{display:flex;align-items:stretch;overflow:hidden}
 .ouvrir-info{flex:1;min-width:0;text-align:left;padding:13px 12px 12px 15px}
 .carte-info h3{font-size:17px}
@@ -136,7 +145,7 @@ body.onglet-agenda #vue-trancher{display:none}
 .etat.libre{background:var(--oui-pale);color:var(--oui)}
 .etat.conflit{background:var(--revoir-pale);color:var(--revoir)}
 .etat svg{width:19px;height:19px;flex:none;margin-top:1px}
-.mot{margin-top:14px;font-size:17px;background:var(--accent-pale);border-left:3px solid var(--accent);border-radius:var(--rayon);padding:12px 14px}
+.mot{margin-top:14px;font-size:17px;background:var(--accent-pale);border-radius:var(--rayon);padding:12px 14px}
 .pieces{display:flex;flex-direction:column;gap:10px;margin-top:14px}
 .piece-ouvrir{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;background:var(--carte);border:1px solid var(--ligne);border-radius:var(--rayon);font-weight:600;font-size:16.5px}
 .piece-ouvrir svg{width:24px;height:24px;color:var(--accent);flex:none}
@@ -164,7 +173,7 @@ body.onglet-agenda #vue-trancher{display:none}
 .zoom button{width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--ligne);border-radius:var(--rayon);background:var(--carte);color:var(--accent)}
 .zoom svg{width:18px;height:18px}
 /* v9 : « Modifier » (document Google) ou « Télécharger » (fichier rangé chez OVH), en haut de la visionneuse. */
-.b-modifier{display:flex;align-items:center;gap:6px;height:38px;padding:0 12px;flex:none;border:1px solid var(--accent);border-radius:999px;background:var(--carte);color:var(--accent);font-weight:600;font-size:15px}
+.b-modifier{display:flex;align-items:center;gap:6px;height:38px;padding:0 12px;flex:none;border:1px solid var(--accent);border-radius:0;background:var(--carte);color:var(--accent);font-weight:600;font-size:15px}
 .b-modifier svg{width:17px;height:17px}
 @media (max-width:420px){.b-modifier{padding:0 10px;font-size:14px}}
 /* Sur téléphone, le zoom se fait aux deux doigts : les boutons de zoom laissent la place au titre quand « Modifier » est là. */
@@ -184,8 +193,8 @@ body.onglet-agenda #vue-trancher{display:none}
 
 /* Feuille de réponse */
 .voile{position:fixed;inset:0;background:rgba(15,20,35,.35);z-index:30}
-.feuille{position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--carte);border-radius:18px 18px 0 0;padding:10px 18px calc(16px + var(--bas));max-width:760px;margin:0 auto;box-shadow:0 -4px 24px rgba(0,0,0,.15)}
-.feuille .poignee{width:40px;height:4px;border-radius:2px;background:var(--ligne);margin:0 auto 12px}
+.feuille{position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--carte);border-radius:0;padding:10px 18px calc(16px + var(--bas));max-width:760px;margin:0 auto;box-shadow:0 -4px 24px rgba(0,0,0,.15)}
+.feuille .poignee{width:40px;height:4px;border-radius:0;background:var(--ligne);margin:0 auto 12px}
 .feuille h3{font-size:21px;font-weight:700}
 .sous-titre{color:var(--doux);font-size:14.5px;margin:2px 0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .saisie textarea{width:100%;min-height:96px;border:1px solid var(--ligne-forte);border-radius:var(--rayon);padding:12px 14px;font:inherit;font-size:17px;resize:none;background:#fff;color:var(--encre)}
@@ -211,7 +220,7 @@ body.onglet-agenda #vue-trancher{display:none}
 .bande{display:flex;gap:12px;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none;align-items:flex-start;padding-bottom:4px}
 .bande::-webkit-scrollbar{display:none}
 .jourcol{flex:0 0 calc(100% - 30px);min-width:0}
-.titre-jour{font-size:15px;font-weight:700;color:var(--encre);margin:2px 2px 8px;padding-bottom:6px;border-bottom:2px solid var(--ligne)}
+.titre-jour{font-size:15px;font-weight:700;color:var(--encre);margin:2px 2px 8px;padding-bottom:6px;border-bottom:1px solid var(--ligne)}
 .jourcol.auj .titre-jour{border-bottom-color:var(--accent);color:var(--accent)}
 .evt{display:flex;gap:12px;background:var(--carte);border:1px solid var(--ligne);border-radius:var(--rayon);padding:13px;margin-bottom:8px;box-shadow:var(--ombre)}
 .evt .h{width:56px;flex:none;font-weight:700;font-size:16px;line-height:1.2}
@@ -220,19 +229,39 @@ body.onglet-agenda #vue-trancher{display:none}
 .evt .t{font-weight:600;font-size:16.5px;line-height:1.25}
 .evt .l{color:var(--doux);font-size:14px;margin-top:2px}
 .evt{position:relative;overflow:hidden}
-.evt::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--ev,transparent)}
-.evt.encours{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),var(--ombre)}
+.evt::before{content:"";flex:none;width:8px;height:8px;margin:6px -4px 0 0;background:var(--ev,transparent)}
+.evt.encours{border-color:var(--accent)}
 .evt.passe{opacity:.55}
 .drapeau{display:inline-block;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin-bottom:3px}
 .docs{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
 .docs button{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0;background:var(--accent-pale);color:var(--accent);border-radius:var(--rayon);padding:7px 10px;font-size:14.5px;font-weight:600}
 .docs svg{width:16px;height:16px;flex:none}
 .docs button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.journee{background:var(--carte);border:1px solid var(--ligne);border-left:4px solid var(--ev,var(--accent));border-radius:var(--rayon);padding:10px 13px;margin-bottom:8px;font-weight:600}
+.journee{background:var(--carte);border:1px solid var(--ligne);border-radius:var(--rayon);padding:10px 13px;margin-bottom:8px;font-weight:600}
 .journee small{color:var(--doux);font-weight:400}
+.j-lien{width:100%;font:inherit;font-size:16.5px;padding:12px 13px;border:1px solid var(--ligne-forte);background:#fff;color:var(--encre);margin:4px 0 2px}
+.j-fichier{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:8px;padding:12px;border:1px solid var(--ligne-forte);font-weight:600;color:var(--accent)}
+.j-fichier svg{width:18px;height:18px}
+.composeur[hidden]{display:none}
+.segments{display:flex;margin:0 0 12px;border:1px solid var(--ligne-forte)}
+.seg{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:9px 6px;font-size:15px;font-weight:600;color:var(--doux);background:var(--carte)}
+.seg+.seg{border-left:1px solid var(--ligne-forte)}
+.seg.actif{background:var(--accent);color:#fff}
+.seg .nb{font-weight:400;opacity:.8}
+.point-nouveau,.nouveau-tag{background:var(--urgent);color:#fff;font-size:12px;font-weight:700;padding:0 6px;line-height:18px}
+.nouveau-tag{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;padding:2px 7px;line-height:normal}
+.onglets .pastille.nouveau{background:var(--urgent)}
+.pied-envoi{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:10px}
+.pied-envoi .modifie{color:var(--doux);font-size:13.5px;margin-right:auto}
+.b-modif-envoi{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--ligne-forte);font-size:14.5px;font-weight:600;color:var(--accent)}
+.b-modif-envoi svg{width:16px;height:16px}
+.m-edition{display:flex;align-items:center;gap:10px;padding:2px 4px 8px;font-size:14px;color:var(--doux);font-weight:600}
+.m-edition span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-edition button{color:var(--accent);font-weight:600;font-size:14px;padding:4px}
+.journee::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;vertical-align:1px;background:var(--ev,var(--accent))}
 
 /* Historique */
-.histo{background:var(--carte);border:1px solid var(--ligne);border-left:4px solid var(--c);border-radius:var(--rayon);padding:13px 15px;margin-bottom:8px}
+.histo{background:var(--carte);border:1px solid var(--ligne);border-radius:var(--rayon);padding:13px 15px;margin-bottom:8px}
 .histo .choix{font-weight:700;font-size:13.5px;text-transform:uppercase;letter-spacing:.05em}
 .histo-titre{font-weight:600;margin-top:4px}
 .histo .com{margin-top:6px;color:#33405A}
@@ -249,7 +278,7 @@ body.onglet-agenda #vue-trancher{display:none}
 /* Connexion, équipe, dépôt, hors connexion */
 .connexion{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;background:var(--fond)}
 .c-boite{width:min(100%,380px);display:flex;flex-direction:column;gap:12px;text-align:center}
-.c-logo{width:64px;height:64px;border-radius:16px;background:#fff;border:1px solid var(--ligne);color:var(--accent);display:grid;place-items:center;margin:0 auto 4px;box-shadow:var(--ombre)}
+.c-logo{width:64px;height:64px;border-radius:0;background:#fff;border:1px solid var(--ligne);color:var(--accent);display:grid;place-items:center;margin:0 auto 4px;box-shadow:var(--ombre)}
 /* v7 : logo « Papier » (JL : « J'aime bien papier ») : encre marine, filet rouge. */
 .c-logo svg path:last-child{stroke:var(--urgent);opacity:1}
 .c-logo svg{width:36px;height:36px;stroke-width:2.6}
@@ -260,6 +289,9 @@ body.onglet-agenda #vue-trancher{display:none}
 .c-entrer{height:52px;border-radius:var(--rayon);background:var(--accent);color:#fff;font-size:17px;font-weight:600;margin-top:4px}
 .c-entrer:disabled{opacity:.6}
 .c-msg{color:var(--non);font-weight:600;min-height:1.2em}
+.c-boite h1{margin-bottom:10px}
+.c-champ{display:flex;flex-direction:column;gap:6px;text-align:left}
+.c-lib{font-size:14px;font-weight:600;color:var(--doux)}
 .hors-ligne{max-width:1280px;margin:6px auto 0;padding:10px 16px;background:var(--revoir-pale);color:var(--revoir);font-weight:600;font-size:15px;border-radius:var(--rayon)}
 .deconnexion{display:block;margin:28px auto 0;color:var(--doux);font-size:15px;text-decoration:underline;padding:10px}
 .etapes{margin:0 0 6px;padding-left:22px;font-size:17px}
@@ -296,13 +328,13 @@ body.equipe .vu-rapide{display:none}
 
 
 /* v6 (25/11/2026) : l'équipe écrit à Sophia comme dans une messagerie */
-.composeur{background:var(--carte);border:1px solid var(--ligne);border-radius:16px;box-shadow:var(--ombre);padding:10px 10px 8px;margin:4px 0 14px}
+.composeur{background:var(--carte);border:1px solid var(--ligne);border-radius:0;box-shadow:var(--ombre);padding:10px 10px 8px;margin:4px 0 14px}
 .composeur textarea{width:100%;border:0;resize:none;font:inherit;font-size:17px;line-height:1.4;padding:6px 6px 4px;background:transparent;color:var(--encre);max-height:220px;min-height:34px}
 .composeur textarea:focus{outline:none}
 .composeur:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-pale)}
 .m-pieces{display:flex;flex-wrap:wrap;gap:6px;padding:2px 4px}
 .m-pieces:empty{display:none}
-.m-pj{display:inline-flex;align-items:center;gap:6px;max-width:100%;background:var(--accent-pale);color:var(--accent);border-radius:999px;padding:4px 4px 4px 11px;font-size:14px;font-weight:600}
+.m-pj{display:inline-flex;align-items:center;gap:6px;max-width:100%;background:var(--accent-pale);color:var(--accent);border-radius:0;padding:4px 4px 4px 11px;font-size:14px;font-weight:600}
 .m-pj svg{width:15px;height:15px;flex:none}
 .m-pj .m-nom{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46vw}
 .m-pj small{color:var(--doux);font-weight:400}
@@ -312,29 +344,30 @@ body.equipe .vu-rapide{display:none}
 .m-trombone{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;color:var(--doux)}
 .m-trombone:hover{background:var(--fond);color:var(--accent)}
 .m-trombone svg{width:22px;height:22px}
-.m-case{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ligne);border-radius:999px;padding:6px 12px 6px 9px;font-size:14.5px;font-weight:600;color:var(--doux);cursor:pointer;user-select:none}
+.m-case{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ligne);border-radius:0;padding:6px 12px 6px 9px;font-size:14.5px;font-weight:600;color:var(--doux);cursor:pointer;user-select:none}
 .m-case input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
 .m-case.urgent input{accent-color:var(--urgent)}
 .m-case:has(input:checked){border-color:var(--accent);color:var(--accent);background:var(--accent-pale)}
 .m-case.urgent:has(input:checked){border-color:var(--urgent);color:var(--urgent);background:var(--urgent-pale)}
-.m-envoyer{margin-left:auto;display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px 0 13px;border-radius:999px;background:var(--accent);color:#fff;font-weight:600;font-size:15.5px}
+.m-envoyer{margin-left:auto;display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px 0 13px;border-radius:0;background:var(--accent);color:#fff;font-weight:600;font-size:15.5px}
 .m-envoyer svg{width:18px;height:18px}
 .m-envoyer:disabled{opacity:.6}
 .composeur .c-msg{padding:4px 6px 0;font-size:14.5px;color:var(--urgent)}
 .composeur .c-msg:empty{display:none}
 .voile-glisser{position:fixed;inset:0;z-index:50;background:rgba(31,58,104,.10);display:grid;place-items:center;pointer-events:none;border:3px dashed var(--accent)}
-.voile-glisser>div{display:flex;align-items:center;gap:10px;background:var(--carte);border-radius:999px;padding:14px 22px;font-weight:600;color:var(--accent);box-shadow:0 8px 30px rgba(0,0,0,.15)}
+.voile-glisser>div{display:flex;align-items:center;gap:10px;background:var(--carte);border-radius:0;padding:14px 22px;font-weight:600;color:var(--accent);box-shadow:0 8px 30px rgba(0,0,0,.15)}
 .voile-glisser svg{width:22px;height:22px}
 .voile-glisser.sur-rdv{background:transparent}
 .voile-glisser.sur-rdv>div{display:none}
 .evt.cible{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-pale)}
-.joindre{display:inline-flex;align-items:center;gap:5px;margin-top:9px;color:var(--doux);font-size:14px;font-weight:600;border:1px dashed var(--ligne-forte);border-radius:999px;padding:5px 11px}
+.joindre{display:inline-flex;align-items:center;gap:5px;margin-top:9px;color:var(--doux);font-size:14px;font-weight:600;border:1px dashed var(--ligne-forte);border-radius:0;padding:5px 11px}
 .joindre svg{width:15px;height:15px}
 .joindre:hover{color:var(--accent);border-color:var(--accent)}
 
 /* v8 : vidéo dans la visionneuse (lecteur de Google, ou lecteur du téléphone) */
 .cadre-video{width:100%;height:calc(100vh - 190px);min-height:280px}
 .cadre-video iframe{width:100%;height:100%;border:0;border-radius:var(--rayon-p);background:#000}
+.cadre-doc{display:block;width:100%;height:calc(100vh - 120px);border:0;background:#fff}
 .video-locale{width:100%;max-height:calc(100vh - 190px);background:#000;border-radius:var(--rayon-p)}
 /* Envois de l'équipe, avec la réponse de Sophia sur le message même */
 .carte-envoi{padding:13px 15px 12px 17px}
@@ -370,10 +403,10 @@ body.equipe .vu-rapide{display:none}
   .evt .h small::before{content:"- "}
   .evt .joindre{display:none}
   .evt:hover .joindre,.evt.cible .joindre{display:inline-flex}
-  .ecran{inset:24px auto 24px 50%;transform:translateX(-50%);width:min(900px,calc(100vw - 48px));border:1px solid var(--ligne-forte);border-radius:18px;box-shadow:0 16px 48px rgba(0,0,0,.22);overflow:hidden}
+  .ecran{inset:24px auto 24px 50%;transform:translateX(-50%);width:min(900px,calc(100vw - 48px));border:1px solid var(--ligne-forte);border-radius:0;box-shadow:0 16px 48px rgba(0,0,0,.22);overflow:hidden}
   .voile-ecran{position:fixed;inset:0;background:rgba(15,20,35,.35);z-index:19}
   .toast{bottom:28px}
-  .feuille{bottom:24px;border-radius:18px}
+  .feuille{bottom:24px;border-radius:0}
   .fab{bottom:28px;right:28px}
 }
 </style>
@@ -381,11 +414,11 @@ body.equipe .vu-rapide{display:none}
 <body class="onglet-trancher">
 <div id="connexion" class="connexion" hidden></div>
 <div id="app">
-  <div class="hors-ligne" id="hors-ligne" hidden>Pas de connexion. Tu vois la dernière version gardée sur ce téléphone.</div>
+  <div class="hors-ligne" id="hors-ligne" hidden>Hors ligne : dernière version enregistrée.</div>
   <main class="colonnes">
     <section class="vue" id="vue-trancher">
       <!-- v4 (24/11/2026, JL : « "Arbitrage" plutot que "a trancher" ») : en-tête réduit au titre, à la cloche et à l'historique. -->
-      <h2 id="titre-liste"><span id="titre-txt">Arbitrages</span> <span class="compte" id="compte"></span><span class="actions"><button class="cloche" id="btn-alerte" hidden aria-label="Alertes"></button><button class="lien" id="btn-histo">Déjà arbitré</button></span></h2>
+      <h2 id="titre-liste"><span id="titre-txt">Arbitrages</span> <span class="compte" id="compte"></span><span class="actions"><button class="lien" id="btn-histo">Historique</button><span class="menu-zone"><button class="b-menu" id="btn-menu" aria-label="Menu" aria-expanded="false"></button><span class="menu" id="menu" hidden><button class="m-item cloche" id="btn-alerte" hidden></button><button class="m-item" id="btn-deco" hidden>Se déconnecter</button></span></span></span></h2>
       <!-- v5 : filtre par pôle -->
       <div class="filtres" id="filtres"></div>
       <div id="liste"></div>
