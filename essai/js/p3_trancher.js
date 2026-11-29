@@ -58,12 +58,17 @@ function rendreFiltres() {
 // depuis cb de temps ça y est. Le urgent l'enlever et juste genre faire un contour rouge pour s'en rendre compte ») :
 // plus de pôle ni d'étiquette « Urgent » (contour rouge de la carte) ; la date n'est plus qu'en bas, « il y a... ».
 // Reste en haut : le genre (rendez-vous, vidéo...) et une vraie échéance, s'il y en a.
+// v10 (29/11/2026, 21h18, JL : « y'a pas mal de vide [...] Avoir une meilleure visibilité sur qui a déposé ») :
+// la personne qui a déposé, en gras avec la couleur de son pôle, ouvre la carte ; la date la suit.
+function auteur(d) {
+  return el('span', { class: 'auteur' }, [el('i', { style: { '--c': POLES[poleDe(d)].c } }), el('b', null, deposant(d)),
+    el('span', { class: 'quand' }, depuis(d.depose_le) + (d.modifie_le ? ' · modifié ' + depuis(d.modifie_le) : ''))]);
+}
 function etiquettes(d) {
   const t = TYPES[d.type] || TYPES.note;
   const genre = d.type === 'message' ? null : el('span', { class: 'type' }, [icone(estInfo(d) ? 'info' : d.type), t.lib]);
   const ech = sansEcheance(d) ? null : el('span', { class: 'echeance' + (estUrgent(d.echeance) ? ' urgent' : '') }, echeanceTexte(d.echeance));
-  if (!genre && !ech) return null;
-  return el('div', { class: 'ligne1' }, [el('span', { class: 'etiq' }, [genre]), ech]);
+  return el('div', { class: 'ligne1' }, [el('span', { class: 'etiq' }, [auteur(d), genre]), ech]);
 }
 
 function ligneCreneau(d) {
@@ -87,7 +92,7 @@ function carteDemande(d) {
     // v4 (JL : « pas besoin d'ouvrir l'info pour appuyer sur vu ») : « Vu » sur la carte.
     return el('div', { class: 'carte carte-info', style: { '--c': p.c }, 'data-id': d.id }, [
       el('button', { class: 'ouvrir-info', onclick: () => ouvrirArbitrage(d.id) }, [etiquettes(d), el('h3', null, d.titre),
-        d.mot ? el('p', { class: 'bref' }, d.mot) : null, cartePieces(d), el('div', { class: 'pied' }, 'Déposé par ' + d.depose_par + ', ' + depuis(d.depose_le))]),
+        d.mot ? el('p', { class: 'bref' }, d.mot) : null, cartePieces(d)]),
       estDeputee() ? el('button', { class: 'vu-rapide', 'aria-label': 'Marquer comme vu', onclick: () => vuDepuisListe(d) }, [icone('oui'), 'Vu']) : null,
     ]);
   }
@@ -99,7 +104,6 @@ function carteDemande(d) {
       d.mot ? el('p', { class: 'bref' }, d.mot) : null,
       ligneCreneau(d),
       cartePieces(d),
-      el('div', { class: 'pied' }, 'Déposé par ' + d.depose_par + ', ' + depuis(d.depose_le) + (d.modifie_le ? ' · modifié ' + depuis(d.modifie_le) : '')),
     ]),
     // Sans pièce jointe : la réponse se donne sur la carte même.
     !avecPiece && estDeputee() ? el('div', { class: 'choix-carte' }, [
@@ -137,26 +141,22 @@ function blocReponse(d, rep) {
 function carteEnvoi(o) {
   const d = o.d, p = POLES[poleDe(d)], pieces = d.pieces || [];
   return el('div', { class: 'carte carte-envoi' + (o.rep ? ' repondu' : '') + (d.urgent ? ' est-urgent' : ''), style: { '--c': p.c }, 'data-id': d.id }, [
+    // v10 (21h18, JL : « y'a pas mal de vide ») : une ligne de tête (qui, quand, Modifier ou Archiver), le titre, les pièces ;
+    // plus de bloc « En attente de Sophia » : la partie « Arbitrages » ne contient que l'attente.
     el('div', { class: 'ligne1' }, [
       el('span', { class: 'etiq' }, [
         o.nouveau ? el('span', { class: 'nouveau-tag' }, 'Nouveau') : null,
+        auteur(d),
         estInfo(d) ? el('span', { class: 'type' }, [icone('info'), 'Info']) : null,
       ]),
-      el('span', { class: 'echeance' }, d.depose_par + ', ' + depuis(d.depose_le)),
+      !o.rep && SOURCE.modifier ? el('button', { class: 'b-modif-envoi', onclick: () => modifierEnvoi(d) }, [icone('crayon'), 'Modifier']) : null,
+      o.rep && SOURCE.archiver ? el('button', { class: 'b-modif-envoi b-archiver', onclick: () => archiverReponse(d.id, !S.archives.has(d.id)) }, S.archives.has(d.id) ? 'Remettre dans « Arbitrés »' : 'Archiver') : null,
     ]),
     el('h3', null, d.titre),
     d.mot ? el('p', { class: 'bref' }, d.mot) : null,
     pieces.length ? el('div', { class: 'docs' }, pieces.map(x =>
       el('button', { onclick: () => ouvrirPiece(x, pieces) }, [icone(iconePiece(x)), el('span', null, x.nom || x.titre || 'Document')]))) : null,
-    blocReponse(d, o.rep),
-    // v10 (JL : « modifier les arbitrages envoyés tout moment ») : tant que Sophia n'a pas tranché.
-    !o.rep && SOURCE.modifier ? el('div', { class: 'pied-envoi' }, [
-      d.modifie_le ? el('span', { class: 'modifie' }, 'Modifié ' + depuis(d.modifie_le)) : null,
-      el('button', { class: 'b-modif-envoi', onclick: () => modifierEnvoi(d) }, [icone('crayon'), 'Modifier']),
-    ]) : null,
-    o.rep && SOURCE.archiver ? el('div', { class: 'pied-envoi' }, [
-      el('button', { class: 'b-modif-envoi b-archiver', onclick: () => archiverReponse(d.id, !S.archives.has(d.id)) }, S.archives.has(d.id) ? 'Remettre dans « Arbitrés »' : 'Archiver'),
-    ]) : null,
+    o.rep ? blocReponse(d, o.rep) : null,
   ]);
 }
 
@@ -199,7 +199,8 @@ function rendreEnvois() {
     actifs.forEach(x => zone.appendChild(carteEnvoi({ d: x.demande, rep: x, quand: x.le, nouveau: new Date(x.le).getTime() > vu })));
     return;
   }
-  const L = S.demandes.filter(filtree).sort((a, b) => new Date(b.depose_le) - new Date(a.depose_le)).map(d => ({ d, rep: null, quand: d.depose_le }));
+  // v10 (JL : « Les urgents doivent etre avant ») : urgents d'abord, puis le plus récent.
+  const L = S.demandes.filter(filtree).sort((a, b) => (!!b.urgent - !!a.urgent) || new Date(b.depose_le) - new Date(a.depose_le)).map(d => ({ d, rep: null, quand: d.depose_le }));
   if (!L.length) zone.appendChild(el('div', { class: 'vide' }, [el('strong', null, S.filtrePole ? 'Rien pour « ' + S.filtrePole + ' »' : 'Aucun arbitrage en attente')]));
   L.forEach(o => zone.appendChild(carteEnvoi(o)));
 }
