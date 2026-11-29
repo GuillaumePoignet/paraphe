@@ -33,6 +33,9 @@ const S = {
   notifs: false,
   // v5 : filtre par pôle (vide = tout) ; agenda : jours dessinés, jours chargés (décalages depuis aujourd'hui).
   filtrePole: '',
+  // v10 : côté équipe, partie affichée (« attente » ou « arbitres ») et réponses rangées dans l'historique.
+  vueEquipe: 'attente',
+  archives: new Set(),
   // v7 (25/11/2026, JL : « Il peut remonter que jusqu'à la veille du jour, pas avant », puis « Juste
   // aujourd'hui, pas la veille ») : l'agenda commence à aujourd'hui.
   agPlage: { de: 0, a: 27 },
@@ -108,6 +111,7 @@ const ICONES = {
   trombone: '<path d="M20 11.5 12.4 19a5 5 0 0 1-7.1-7.1l8-8a3.4 3.4 0 0 1 4.8 4.8l-8 8a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4"/>',
   paraphe: '<path d="M3.8 15c2.2-5.2 4.5-8.3 6-8.3 1.9 0-1.1 8.3 1.1 8.3 1.9 0 2.6-4.5 4.1-4.5 1.1 0 .4 3.4 1.9 3.4 1.1 0 1.9-1.5 3.4-2.3"/><path d="M4.5 18.8h15"/>',
   cloche: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  menu: '<circle cx="12" cy="5" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.7" fill="currentColor" stroke="none"/>',
 };
 function icone(nom) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

@@ -47,6 +47,7 @@ function base64De(blob) {
 function appliquerEtat(j) {
   S.moi = j.moi;
   if (j.cleAlertes) S.cleAlertes = j.cleAlertes;
+  S.archives = new Set(j.archives || []);
   S.demandes = j.demandes || [];
   S.tranchees = (j.tranchees || []).map(d => ({ demande: d, choix: d.choix, commentaire: d.commentaire, le: d.tranche_le }));
   // L'état porte l'agenda de J-7 à J+20 ; les jours chargés en plus (défilement) sont gardés.
@@ -91,6 +92,9 @@ const SOURCE = {
   },
   async annuler(t) { await appel('annuler', { id: t.demande.id }); },
   async deposer(q) { return appel('deposer', { demande: q }); },
+  // v10 : l'équipe corrige une demande tant qu'elle n'est pas tranchée.
+  async modifier(id, q) { return appel('modifier', { id, demande: q }); },
+  async archiver(id, archive) { const r = await appel('archiver', { id, archive }); if (archive) S.archives.add(id); else S.archives.delete(id); return r; },
   async deposerDoc(o) { return appel('deposerDoc', o); },
   async televerser(nom, mime, contenu) { return appel('televerser', { nom, mime, contenu }); },
   // v8 (26/11/2026, JL : « Si jamais tu trouves le moyen de pouvoir importer de gros fichiers ») :
@@ -109,12 +113,12 @@ const SOURCE = {
           if (x.status === 308 || x.ok) r = x;
         } catch (e) { await new Promise(ok => setTimeout(ok, 1500 * (essai + 1))); }
       }
-      if (!r) throw new Error('L\'envoi s\'est interrompu (réseau). Réessaie.');
+      if (!r) throw new Error('Envoi interrompu (réseau).');
       debut = bout;
       if (progression) progression(debut / total);
       if (r.ok) fin = await r.json();
     }
-    if (!fin || !fin.id) throw new Error('L\'envoi n\'a pas abouti. Réessaie.');
+    if (!fin || !fin.id) throw new Error('Échec de l\'envoi.');
     return appel('finirEnvoi', { gid: fin.id });
   },
   // v9 : l'abonnement standard du navigateur (plus de Firebase).

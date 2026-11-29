@@ -19,17 +19,21 @@ function horsEcranAccueil() {
 function cloche(etat, action) {
   const b = $('#btn-alerte');
   b.hidden = false;
-  b.className = 'cloche' + (etat === 'active' ? ' active' : etat === 'attend' ? ' attend' : '');
-  b.setAttribute('aria-label', etat === 'active' ? 'Alertes activées' : etat === 'bloquee' ? 'Alertes bloquées' : 'Activer les alertes');
+  // v10 : la cloche devient une ligne du menu ⋮ ; un point rouge sur ⋮ tant que les alertes sont à activer.
+  b.className = 'm-item cloche' + (etat === 'active' ? ' active' : etat === 'attend' ? ' attend' : '');
+  const lib = etat === 'active' ? 'Notifications activées' : etat === 'bloquee' ? 'Notifications bloquées' : 'Activer les notifications';
+  b.setAttribute('aria-label', lib);
   b.innerHTML = '';
-  b.append(icone('cloche'));
-  b.onclick = action;
+  b.append(icone('cloche'), el('span', null, lib));
+  b.onclick = () => { fermerMenu(); action(); };
+  $('#btn-menu').classList.toggle('attend', etat === 'attend');
 }
 
 function rendreAlerte() {
   const b = $('#btn-alerte');
   b.hidden = true; b.innerHTML = ''; b.onclick = null;
-  const actif = () => toast(estDeputee() ? 'Alertes activées : tu es prévenue à chaque nouvelle demande.' : 'Alertes activées : tu es prévenu quand Sophia répond.');
+  $('#btn-menu').classList.remove('attend');
+  const actif = () => toast('Alertes activées.');
   if (SOURCE.mode === 'exemples') {
     if (S.notifs) cloche('active', actif);
     else cloche('attend', () => { S.notifs = true; rendreAlerte(); toast('Alertes activées.'); });
@@ -38,7 +42,7 @@ function rendreAlerte() {
   if (surIphone() && horsEcranAccueil() && (CFG.api || CFG.firebase)) { cloche('attend', ouvrirAideIphone); return; }
   if (!alertesPossibles()) return;
   if (Notification.permission === 'denied') {
-    cloche('bloquee', () => toast('Les alertes sont bloquées pour cette appli. Pour les rétablir, passe par les réglages du téléphone.'));
+    cloche('bloquee', () => toast('Alertes bloquées (réglages du téléphone).'));
     return;
   }
   if (Notification.permission === 'granted' && lireLocal(CLE_ALERTES) === 'oui') { cloche('active', actif); return; }
@@ -50,13 +54,13 @@ function ouvrirAideIphone() {
   f.innerHTML = '';
   f.append(
     el('div', { class: 'poignee' }),
-    el('h3', null, 'Sur iPhone, une étape avant les alertes'),
+    el('h3', null, 'Alertes sur iPhone'),
     el('ol', { class: 'etapes' }, [
-      el('li', null, [el('b', null, 'Partager'), ' : touche le carré avec une flèche vers le haut, en bas de Safari.']),
-      el('li', null, [el('b', null, "Sur l'écran d'accueil"), ' : fais défiler et touche cette ligne, puis « Ajouter ».']),
-      el('li', null, ["Ouvre « Paraphe » depuis sa nouvelle icône et touche ", el('b', null, 'Activer'), '.']),
+      el('li', null, [el('b', null, 'Partager'), ' : carré avec une flèche vers le haut, en bas de Safari.']),
+      el('li', null, [el('b', null, "Sur l'écran d'accueil"), ', puis « Ajouter ».']),
+      el('li', null, ["Ouvrir « Paraphe » depuis la nouvelle icône, puis ", el('b', null, 'Activer'), '.']),
     ]),
-    el('button', { class: 'envoyer', style: { background: 'var(--violet)' }, onclick: () => depiler() }, "J'ai compris"),
+    el('button', { class: 'envoyer', style: { background: 'var(--violet)' }, onclick: () => depiler() }, 'Fermer'),
   );
   f.hidden = false; $('#voile').hidden = false;
   empiler(() => { f.hidden = true; $('#voile').hidden = true; });
@@ -100,13 +104,13 @@ function ecouterAlertes() {
 async function activerAlertes() {
   try {
     const perm = await Notification.requestPermission();
-    if (perm !== 'granted') { toast('Alertes refusées. Tu pourras les activer plus tard.'); rendreAlerte(); return; }
+    if (perm !== 'granted') { toast('Alertes refusées.'); rendreAlerte(); return; }
     const ab = await abonnementAlertes();
     await SOURCE.abonner(ab);
     ecrireLocal(CLE_ALERTES, 'oui');
     ecrireLocal(CLE_ALERTES + '.jeton', ab.endpoint);
     rendreAlerte();
-    toast('Alertes activées sur ce téléphone.');
+    toast('Alertes activées.');
   } catch (e) {
     toast("Les alertes n'ont pas pu s'activer : " + (e.message === 'hors-ligne' ? 'pas de connexion.' : e.message));
   }
