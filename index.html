@@ -35,6 +35,8 @@
   --urgent:#C0262D; --urgent-pale:#FBEAEA;
   --oui:#1E6B45; --oui-pale:#E5F1EA; --non:#A8231C; --non-pale:#F7E6E5;
   --revoir:#8A5A00; --revoir-pale:#F8EFDC;
+  /* v10 (JL : « genre meme rouge vert jaune ») : un vrai jaune pour le bouton À revoir, texte foncé pour rester lisible. */
+  --jaune:#E8B100;
   /* v10 (29/11/2026, JL : « Enleve les côté arrondis ia ») : angles droits partout ; seuls les ronds restent ronds. */
   --rayon:0; --rayon-p:0;
   /* v10 (29/11/2026, JL : « les traits et design trop ia ») : plus d'ombres ni de barres de couleur. */
@@ -92,7 +94,11 @@ body.onglet-agenda #vue-trancher{display:none}
 
 /* Cartes de la liste */
 .carte{display:block;position:relative;background:var(--carte);border:1px solid var(--ligne);border-radius:var(--rayon);margin-bottom:10px;box-shadow:var(--ombre);overflow:hidden}
-.carte.est-urgent{border:2px solid var(--urgent)}
+.carte.est-urgent{}
+.rubrique{display:flex;align-items:center;gap:8px;margin:4px 2px 9px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--doux)}
+.rubrique.urgente{color:var(--urgent)}
+.rubrique .nb{font-weight:400}
+.rubrique.urgente~.rubrique{margin-top:18px}
 .corps-carte{display:block;width:100%;text-align:left;padding:14px 16px 12px}
 .ligne1{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
 .etiq{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
@@ -157,8 +163,10 @@ body.onglet-agenda #vue-trancher{display:none}
 .decision button{height:54px;border-radius:var(--rayon);font-size:17.5px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px}
 .decision svg{width:21px;height:21px}
 .decision.vu{grid-template-columns:1fr}
-.b-non{background:var(--non-pale);color:var(--non)}
-.b-revoir{background:var(--revoir-pale);color:var(--revoir)}
+ /* v10 (29/11/2026, JL : « Mettre le même type de couleur être oui non à revoir » ; « genre meme rouge vert jaune ») :
+    les trois boutons pleins, rouge, jaune, vert. */
+.b-non{background:var(--non);color:#fff}
+.b-revoir{background:var(--jaune);color:var(--encre)}
 .b-oui{background:var(--oui);color:#fff}
 .b-vu{background:var(--accent);color:#fff}
 .attente{padding:16px 12px calc(16px + var(--bas));border-top:1px solid var(--ligne);text-align:center;color:var(--doux);font-weight:600;background:var(--carte)}
