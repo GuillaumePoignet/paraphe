@@ -1,16 +1,34 @@
 // sw.js - service de fond de l'appli « Paraphe », ex « À décider » (v2, 24/11/2026 ; v6, 25/11/2026).
-// 1. Reçoit les alertes Firebase quand l'appli est fermée et les affiche ;
+// 1. Reçoit les alertes quand l'appli est fermée et les affiche ;
 //    un toucher ouvre la demande (lien fourni par le serveur).
 // 2. Garde une copie des fichiers de l'appli : elle s'ouvre même sans réseau.
-importScripts('config.js', 'lib/firebase-app-compat.js', 'lib/firebase-messaging-compat.js');
-
+// v9 (29/11/2026) : alertes standard envoyées par le serveur OVH, sans Firebase.
+importScripts('config.js');
 const CFG = self.CONFIG_A_DECIDER || {};
-if (CFG.firebase) {
-  firebase.initializeApp(CFG.firebase);
-  firebase.messaging();
-}
+const ADRESSE = new URL('./', self.location.href).href;
 
-const CACHE = 'paraphe-v8';
+self.addEventListener('push', (e) => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch (err) { m = { titre: e.data ? e.data.text() : 'Paraphe' }; }
+  const titre = m.titre || 'Paraphe', ancre = m.ancre || '';
+  e.waitUntil(Promise.all([
+    // Repris de la v5 : petite icône seule, une alerte par demande (tag), un toucher ouvre la demande.
+    self.registration.showNotification(titre, { body: m.corps || '', badge: ADRESSE + 'icones/badge.png', icon: ADRESSE + 'icones/192.png', tag: ancre || undefined, data: { lien: ADRESSE + ancre } }),
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => cs.forEach(c => c.postMessage({ type: 'alerte', titre, corps: m.corps || '' }))),
+  ]));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const lien = (e.notification.data && e.notification.data.lien) || ADRESSE;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    const c = cs.find(x => x.url.indexOf(ADRESSE) === 0);
+    if (c) return c.navigate(lien).then(x => (x || c).focus()).catch(() => c.focus());
+    return self.clients.openWindow(lien);
+  }));
+});
+
+const CACHE = 'paraphe-v9';
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));

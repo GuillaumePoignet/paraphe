@@ -163,6 +163,13 @@ body.onglet-agenda #vue-trancher{display:none}
 .zoom{display:flex;gap:4px;flex:none}
 .zoom button{width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--ligne);border-radius:var(--rayon);background:var(--carte);color:var(--accent)}
 .zoom svg{width:18px;height:18px}
+/* v9 : « Modifier » (document Google) ou « Télécharger » (fichier rangé chez OVH), en haut de la visionneuse. */
+.b-modifier{display:flex;align-items:center;gap:6px;height:38px;padding:0 12px;flex:none;border:1px solid var(--accent);border-radius:999px;background:var(--carte);color:var(--accent);font-weight:600;font-size:15px}
+.b-modifier svg{width:17px;height:17px}
+@media (max-width:420px){.b-modifier{padding:0 10px;font-size:14px}}
+/* Sur téléphone, le zoom se fait aux deux doigts : les boutons de zoom laissent la place au titre quand « Modifier » est là. */
+@media (pointer:coarse){.barre-lecteur:has(.b-modifier) .zoom{display:none}}
+.cadre-video video{width:100%;max-height:100%;background:#000;border-radius:var(--rayon)}
 .onglets-pieces{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;background:var(--carte);border-bottom:1px solid var(--ligne)}
 .onglets-pieces button{flex:none;max-width:70vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid var(--ligne);border-radius:var(--rayon);padding:6px 10px;font-size:14px}
 .onglets-pieces button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:600}
