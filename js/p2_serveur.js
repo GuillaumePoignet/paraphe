@@ -22,6 +22,20 @@ async function appel(action, donnees) {
 }
 
 const PIECES_LUES = {};
+// v8 (JL : « ça rame pour chargé un fichier ») : côté Sophia, les pièces des premiers arbitrages
+// en attente et la bibliothèque des PDF se chargent en fond, pendant qu'elle lit la liste ;
+// le document s'ouvre alors sans attendre. Les vidéos ne sont pas préchargées.
+let PRECHARGE = false;
+async function prechargerPieces() {
+  if (PRECHARGE || !S.moi || S.moi.role !== 'deputee' || document.hidden) return;
+  PRECHARGE = true;
+  try {
+    if (typeof pdfjs === 'function') await pdfjs().catch(() => {});
+    const liste = S.demandes.slice().sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0)).slice(0, 4)
+      .flatMap(d => (d.pieces || []).slice(0, 2)).filter(p => p.gid && !p.video && !PIECES_LUES[p.gid]);
+    for (const p of liste) { try { await SOURCE.lirePiece(p); } catch (e) { break; } }
+  } finally { PRECHARGE = false; }
+}
 function octetsBase64(b64) { const s = atob(b64), o = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) o[i] = s.charCodeAt(i); return o; }
 function base64De(blob) {
   return new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => ko(new Error('Lecture du message vocal impossible')); r.readAsDataURL(blob); });
@@ -51,6 +65,7 @@ const SOURCE = {
       appliquerEtat(j);
       ecrireLocal(CLE_ETAT, JSON.stringify(j));
       S.horsLigne = false;
+      setTimeout(prechargerPieces, 1200);
     } catch (e) {
       if (e.message === 'session') return false;
       S.horsLigne = true;
@@ -74,6 +89,30 @@ const SOURCE = {
   async deposer(q) { return appel('deposer', { demande: q }); },
   async deposerDoc(o) { return appel('deposerDoc', o); },
   async televerser(nom, mime, contenu) { return appel('televerser', { nom, mime, contenu }); },
+  // v8 (26/11/2026, JL : « Si jamais tu trouves le moyen de pouvoir importer de gros fichiers ») :
+  // le script ouvre l'envoi, la page verse le fichier par morceaux de 8 Mo directement dans le Drive
+  // (chaque morceau retenté trois fois), puis le script referme l'envoi et rend la pièce.
+  async envoyerGros(fichier, progression) {
+    const o = await appel('ouvrirEnvoi', { nom: fichier.name, mime: fichier.type || 'application/octet-stream', taille: fichier.size });
+    const MORCEAU = 8 * 1024 * 1024, total = fichier.size;
+    let debut = 0, fin = null;
+    while (debut < total) {
+      const bout = Math.min(debut + MORCEAU, total);
+      let r = null;
+      for (let essai = 0; essai < 3 && !r; essai++) {
+        try {
+          const x = await fetch(o.url, { method: 'PUT', headers: { 'Content-Range': 'bytes ' + debut + '-' + (bout - 1) + '/' + total }, body: fichier.slice(debut, bout) });
+          if (x.status === 308 || x.ok) r = x;
+        } catch (e) { await new Promise(ok => setTimeout(ok, 1500 * (essai + 1))); }
+      }
+      if (!r) throw new Error('L\'envoi s\'est interrompu (réseau). Réessaie.');
+      debut = bout;
+      if (progression) progression(debut / total);
+      if (r.ok) fin = await r.json();
+    }
+    if (!fin || !fin.id) throw new Error('L\'envoi n\'a pas abouti. Réessaie.');
+    return appel('finirEnvoi', { gid: fin.id });
+  },
   async abonner(jetonFcm) { return appel('abonner', { jeton_fcm: jetonFcm }); },
   // v5 : le contenu d'une pièce, servi par le script (gardé en mémoire le temps de la visite).
   async lirePiece(p) {

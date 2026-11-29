@@ -7,7 +7,11 @@
 // le script envoie le fichier (PDF, image ; documents Google et Word convertis en
 // PDF), l'appli l'affiche elle-même (pdf.js pour les PDF), avec le zoom (deux doigts,
 // double toucher, boutons) et, pour une demande, la barre de réponse en bas.
-// Ce qui ne s'affiche pas (vidéo, fichier non partagé) s'ouvre dans Google.
+// Ce qui ne s'affiche pas (fichier non partagé) s'ouvre dans Google.
+// v8 (26/11/2026, JL : « Je pense que Sophia ne prendra pas la peine d'ouvrir un lien du drive. Il
+// faudrait pouvoir avoir un lecteur vidéo directement sur l'app » ; arbitrage : « Lecteur Google, lien
+// secret ») : une vidéo envoyée par l'appli se lit dans la visionneuse, avec le lecteur de Google ;
+// une petite vidéo plus ancienne se lit avec le lecteur du téléphone.
 
 function grandEcran() { return window.matchMedia && matchMedia('(min-width: 960px)').matches; }
 
@@ -107,6 +111,13 @@ async function afficherPiece(p) {
     zone.append(el('div', { class: 'repli-doc' }, [el('p', null, texte),
       p.ouvrir && p.ouvrir !== '#' ? el('button', { class: 'bouton-lien', onclick: () => ouvrirLien(p.ouvrir) }, [icone('lien'), 'Ouvrir dans Google']) : null]));
   };
+  // v8 : vidéo lisible par lien : le lecteur de Google, dans l'appli, sans téléchargement préalable.
+  if (p.video) {
+    zone.innerHTML = '';
+    if (!p.gid) { repli("Version d'essai : ici, la vidéo se lit avec le lecteur de Google, dans l'appli."); return; }
+    zone.append(el('div', { class: 'cadre-video' }, el('iframe', { src: 'https://drive.google.com/file/d/' + encodeURIComponent(p.gid) + '/preview', allow: 'autoplay; fullscreen', allowfullscreen: true, title: p.nom || 'Vidéo' })));
+    return;
+  }
   let r;
   try { r = await SOURCE.lirePiece(p); }
   catch (e) { repli(e.message === 'hors-ligne' ? 'Pas de connexion : le document ne peut pas être chargé.' : e.message); return; }
@@ -118,6 +129,7 @@ async function afficherPiece(p) {
     appliquerZoom();
     return;
   }
+  if (/^video\//.test(r.mime)) { zone.append(el('video', { class: 'video-locale', controls: true, playsinline: true, src: URL.createObjectURL(new Blob([r.octets], { type: r.mime })) })); return; }
   if (/^audio\//.test(r.mime)) { zone.append(el('audio', { controls: true, src: URL.createObjectURL(new Blob([r.octets], { type: r.mime })) })); return; }
   try {
     const lib = await pdfjs();
