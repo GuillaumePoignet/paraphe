@@ -200,9 +200,9 @@ function rendreEnvois() {
     return;
   }
   // v10 (JL : « Les urgents doivent etre avant ») : urgents d'abord, puis le plus récent.
-  const L = S.demandes.filter(filtree).sort((a, b) => (!!b.urgent - !!a.urgent) || new Date(b.depose_le) - new Date(a.depose_le)).map(d => ({ d, rep: null, quand: d.depose_le }));
+  const L = S.demandes.filter(filtree).sort((a, b) => (!!b.urgent - !!a.urgent) || new Date(b.depose_le) - new Date(a.depose_le));
   if (!L.length) zone.appendChild(el('div', { class: 'vide' }, [el('strong', null, S.filtrePole ? 'Rien pour « ' + S.filtrePole + ' »' : 'Aucun arbitrage en attente')]));
-  L.forEach(o => zone.appendChild(carteEnvoi(o)));
+  ajouterParRubrique(zone, L, d => carteEnvoi({ d, rep: null, quand: d.depose_le }));
 }
 async function archiverReponse(id, archive) {
   try {
@@ -235,11 +235,23 @@ function rendreListe() {
   if (!A.length) zone.appendChild(el('div', { class: 'vide' }, S.filtrePole
     ? [el('strong', null, 'Rien pour « ' + S.filtrePole + ' »')]
     : [el('strong', null, 'Aucun arbitrage en attente')]));
-  A.forEach(d => zone.appendChild(carteDemande(d)));
+  ajouterParRubrique(zone, A, carteDemande);
   if (I.length) {
     zone.appendChild(el('h2', { class: 'titre-info' }, ['Pour info ', el('span', { class: 'compte-info' }, String(I.length))]));
     I.forEach(d => zone.appendChild(carteDemande(d)));
   }
+}
+
+// v10 (29/11/2026, 21h44, JL : « Y'a un autre maniere de mettre le coté urgent sinon ? » ; choix : rubrique « Urgent »
+// en tête de liste) : les urgents sous un intitulé « Urgent », le reste sous « À traiter » ; plus de contour rouge.
+function ajouterParRubrique(zone, liste, carte) {
+  const U = liste.filter(d => d.urgent), R = liste.filter(d => !d.urgent);
+  if (U.length) {
+    zone.appendChild(el('h2', { class: 'rubrique urgente' }, ['Urgent ', el('span', { class: 'nb' }, String(U.length))]));
+    U.forEach(d => zone.appendChild(carte(d)));
+    if (R.length) zone.appendChild(el('h2', { class: 'rubrique' }, ['À traiter ', el('span', { class: 'nb' }, String(R.length))]));
+  }
+  R.forEach(d => zone.appendChild(carte(d)));
 }
 
 // ---------- Ouvrir une demande ----------
@@ -380,10 +392,10 @@ function ouvrirFeuille(choix, demande) {
   f.append(
     el('div', { class: 'poignee' }),
     el('h3', { style: { color: ch.c } }, ch.titre),
-    el('p', { class: 'sous-titre' }, d.titre),
+    // v10 (29/11/2026, 21h47, JL : « Pas mettre la ligne courrier commercabt dans les menus oui non à revoir ») : plus de rappel du titre.
     el('div', { class: 'saisie' }, [zone]),
     blocVocal,
-    el('button', { class: 'envoyer', style: { background: ch.c }, onclick: () => {
+    el('button', { class: 'envoyer', style: choix === 'revoir' ? { background: 'var(--jaune)', color: 'var(--encre)' } : { background: ch.c }, onclick: () => {
       if (enreg) { toast('Enregistrement en cours.'); return; }
       decider(choix, zone.value.trim(), vocal);
     } }, ch.bouton),
