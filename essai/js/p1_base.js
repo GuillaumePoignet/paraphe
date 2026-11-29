@@ -35,6 +35,8 @@ const S = {
   filtrePole: '',
   // v10 : côté équipe, partie affichée (« attente » ou « arbitres ») et réponses rangées dans l'historique.
   vueEquipe: 'attente',
+  // v10 (22h06) : décisions prises sur ce téléphone, pas encore vues dans un état du serveur : id → { trace, annule, t }.
+  local: new Map(),
   archives: new Set(),
   // v7 (25/11/2026, JL : « Il peut remonter que jusqu'à la veille du jour, pas avant », puis « Juste
   // aujourd'hui, pas la veille ») : l'agenda commence à aujourd'hui.

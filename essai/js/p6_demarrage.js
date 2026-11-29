@@ -108,7 +108,8 @@ async function demarrer() {
   window.addEventListener('hashchange', ouvrirDepuisLien);
   // Remise à jour quand l'appli revient au premier plan, et toutes les deux minutes.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S.moi) SOURCE.recharger(); });
-  setInterval(() => { if (!document.hidden && S.moi && $('#feuille').hidden) SOURCE.recharger(); }, 120000);
+  // v10 (22h06, JL : « il faut pas que y'au un temps d'actualisation ») : remise à jour toutes les 30 secondes (au lieu de 2 minutes).
+  setInterval(() => { if (!document.hidden && S.moi && $('#feuille').hidden) SOURCE.recharger(); }, 30000);
   // Les heures de l'agenda se remettent à jour chaque minute.
   setInterval(() => { if (S.moi && !S.ouverte) rendreAgenda(); }, 60000);
 }
