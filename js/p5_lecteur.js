@@ -12,6 +12,10 @@
 // faudrait pouvoir avoir un lecteur vidéo directement sur l'app » ; arbitrage : « Lecteur Google, lien
 // secret ») : une vidéo envoyée par l'appli se lit dans la visionneuse, avec le lecteur de Google ;
 // une petite vidéo plus ancienne se lit avec le lecteur du téléphone.
+// v9 (29/11/2026, JL : « mais par contre elle peut pas faire les modif c'est ca ? donc ca veut dire qu'il
+// faut prévoir un truc ou elle clique dessus pour aller modifier ») : en haut de la visionneuse, « Modifier »
+// ouvre le document Google pour le corriger ; un fichier rangé chez OVH a « Télécharger ». Une vidéo rangée
+// chez OVH se lit avec le lecteur du téléphone, par une adresse signée.
 
 function grandEcran() { return window.matchMedia && matchMedia('(min-width: 960px)').matches; }
 
@@ -88,6 +92,7 @@ function rendreLecteur() {
     el('div', { class: 'barre barre-lecteur' }, [
       el('button', { class: 'retour', onclick: () => depiler() }, [icone('retour'), 'Retour']),
       el('div', { class: 'titre-lecteur' }, [el('b', null, titre), el('small', null, sous)]),
+      boutonModifier(p),
       el('div', { class: 'zoom' }, [
         el('button', { 'aria-label': 'Réduire', onclick: () => zoomer(o.zoom / 1.25) }, icone('moins')),
         el('button', { 'aria-label': 'Agrandir', onclick: () => zoomer(o.zoom * 1.25) }, icone('plus')),
@@ -102,6 +107,23 @@ function rendreLecteur() {
   afficherPiece(p);
 }
 
+// v9 : un document Google se modifie dans Google ; un fichier rangé chez OVH se télécharge.
+function lienModifier(p) {
+  const m = String(p.ouvrir || '').match(/^https:\/\/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/[\w-]+/);
+  return m ? m[0] + '/edit' : '';
+}
+function boutonModifier(p) {
+  const url = lienModifier(p);
+  if (SOURCE.mode === 'exemples' && p.exemple === 'courrier') return el('button', { class: 'b-modifier', onclick: () => toast("Version d'essai : ici, le document s'ouvre dans Google pour être modifié.") }, [icone('crayon'), 'Modifier']);
+  if (url) return el('button', { class: 'b-modifier', onclick: () => ouvrirLien(url) }, [icone('crayon'), 'Modifier']);
+  if (p.fid && !p.video) return el('button', { class: 'b-modifier', onclick: () => telecharger(p) }, [icone('telecharger'), 'Télécharger']);
+  return null;
+}
+async function telecharger(p) {
+  try { ouvrirLien(await SOURCE.lienFichier(p, true)); }
+  catch (e) { toast(e.message === 'hors-ligne' ? 'Pas de connexion.' : e.message); }
+}
+
 async function afficherPiece(p) {
   const o = LECT, jeton = o.jeton = {};
   const zone = $('#pages');
@@ -109,9 +131,19 @@ async function afficherPiece(p) {
     if (o.jeton !== jeton) return;
     zone.innerHTML = '';
     zone.append(el('div', { class: 'repli-doc' }, [el('p', null, texte),
-      p.ouvrir && p.ouvrir !== '#' ? el('button', { class: 'bouton-lien', onclick: () => ouvrirLien(p.ouvrir) }, [icone('lien'), 'Ouvrir dans Google']) : null]));
+      p.ouvrir && p.ouvrir !== '#' ? el('button', { class: 'bouton-lien', onclick: () => ouvrirLien(p.ouvrir) }, [icone('lien'), 'Ouvrir dans Google']) : null,
+      p.fid ? el('button', { class: 'bouton-lien', onclick: () => telecharger(p) }, [icone('telecharger'), 'Télécharger']) : null]));
   };
   // v8 : vidéo lisible par lien : le lecteur de Google, dans l'appli, sans téléchargement préalable.
+  if (p.video && p.fid) {
+    // v9 : vidéo rangée chez OVH, lue par le lecteur du téléphone (lecture par morceaux, sans tout charger).
+    let url;
+    try { url = await SOURCE.lienFichier(p); } catch (e) { repli(e.message === 'hors-ligne' ? 'Pas de connexion : la vidéo ne peut pas être chargée.' : e.message); return; }
+    if (o.jeton !== jeton) return;
+    zone.innerHTML = '';
+    zone.append(el('div', { class: 'cadre-video' }, el('video', { src: url, controls: true, playsinline: true, preload: 'metadata', title: p.nom || 'Vidéo' })));
+    return;
+  }
   if (p.video) {
     zone.innerHTML = '';
     if (!p.gid) { repli("Version d'essai : ici, la vidéo se lit avec le lecteur de Google, dans l'appli."); return; }

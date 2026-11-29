@@ -93,6 +93,9 @@ const ICONES = {
   alerte: '<path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/>',
   lecture: '<path d="M7 4v16l13-8z" fill="currentColor" stroke="none"/>',
   lien: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
+  // v9 : « Modifier » (crayon) et « Télécharger ».
+  crayon: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  telecharger: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   liste: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
   agenda: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8 14h3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',

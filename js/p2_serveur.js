@@ -3,6 +3,9 @@
 // « Oui, je te prépare le plan » : tableau + script Google, alertes par Firebase.
 // Le réglage (adresse du script, Firebase) vient de config.js, chargé avant la page.
 // v3 (24/11/2026) : envoi des fichiers joints (televerser) ; plus de lecture de texte.
+// v9 (29/11/2026, JL : « J'ai Ovh, ca change quoi » ; « mais a quoi ca sert plutot que sur github ? ») :
+// la page reste ici, elle parle au serveur OVH (CFG.api) ; une pièce envoyée y est rangée (« fid »),
+// une vidéo ou un fichier à télécharger s'ouvre par une adresse signée (lienFichier).
 
 const CFG = (typeof self !== 'undefined' && self.CONFIG_A_DECIDER) || {};
 const CLE_JETON = 'adecider.jeton', CLE_ETAT = 'adecider.etat';
@@ -12,7 +15,7 @@ function ecrireLocal(k, v) { try { if (v === null) localStorage.removeItem(k); e
 async function appel(action, donnees) {
   const corps = Object.assign({ action, jeton: lireLocal(CLE_JETON) }, donnees || {});
   let r;
-  try { r = await fetch(CFG.script, { method: 'POST', body: JSON.stringify(corps), redirect: 'follow' }); }
+  try { r = await fetch(CFG.api || CFG.script, { method: 'POST', body: JSON.stringify(corps), redirect: 'follow' }); }
   catch (e) { throw new Error('hors-ligne'); }
   let j;
   try { j = await r.json(); } catch (e) { throw new Error('hors-ligne'); }
@@ -32,7 +35,7 @@ async function prechargerPieces() {
   try {
     if (typeof pdfjs === 'function') await pdfjs().catch(() => {});
     const liste = S.demandes.slice().sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0)).slice(0, 4)
-      .flatMap(d => (d.pieces || []).slice(0, 2)).filter(p => p.gid && !p.video && !PIECES_LUES[p.gid]);
+      .flatMap(d => (d.pieces || []).slice(0, 2)).filter(p => (p.gid || p.fid) && !p.video && !PIECES_LUES[p.gid || p.fid]);
     for (const p of liste) { try { await SOURCE.lirePiece(p); } catch (e) { break; } }
   } finally { PRECHARGE = false; }
 }
@@ -43,6 +46,7 @@ function base64De(blob) {
 
 function appliquerEtat(j) {
   S.moi = j.moi;
+  if (j.cleAlertes) S.cleAlertes = j.cleAlertes;
   S.demandes = j.demandes || [];
   S.tranchees = (j.tranchees || []).map(d => ({ demande: d, choix: d.choix, commentaire: d.commentaire, le: d.tranche_le }));
   // L'état porte l'agenda de J-7 à J+20 ; les jours chargés en plus (défilement) sont gardés.
@@ -113,16 +117,20 @@ const SOURCE = {
     if (!fin || !fin.id) throw new Error('L\'envoi n\'a pas abouti. Réessaie.');
     return appel('finirEnvoi', { gid: fin.id });
   },
-  async abonner(jetonFcm) { return appel('abonner', { jeton_fcm: jetonFcm }); },
+  // v9 : l'abonnement standard du navigateur (plus de Firebase).
+  async abonner(abonnement) { return appel('abonner', { abonnement }); },
+  // v9 : adresse signée (6 heures) d'un fichier rangé chez OVH, pour la vidéo ou le téléchargement.
+  async lienFichier(p, telecharger) { const j = await appel('lienFichier', { fid: p.fid }); return j.url + (telecharger ? '&telecharger=1' : ''); },
   // v5 : le contenu d'une pièce, servi par le script (gardé en mémoire le temps de la visite).
   async lirePiece(p) {
-    if (!p.gid) return { ouvrir: true, erreur: 'Ce lien s\'ouvre dans le navigateur.' };
-    if (PIECES_LUES[p.gid]) return PIECES_LUES[p.gid];
+    const cle = p.fid || p.gid;
+    if (!cle) return { ouvrir: true, erreur: 'Ce lien s\'ouvre dans le navigateur.' };
+    if (PIECES_LUES[cle]) return PIECES_LUES[cle];
     let j;
-    try { j = await appel('piece', { gid: p.gid }); }
+    try { j = await appel('piece', p.fid ? { fid: p.fid } : { gid: p.gid }); }
     catch (e) { if (e.message === 'hors-ligne' || e.message === 'session') throw e; return { ouvrir: true, erreur: e.message }; }
     const r = { mime: j.mime, octets: octetsBase64(j.contenu) };
-    PIECES_LUES[p.gid] = r;
+    PIECES_LUES[cle] = r;
     return r;
   },
   // v5 : une plage de l'agenda, pour le défilement sans fin.
