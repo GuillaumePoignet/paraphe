@@ -132,18 +132,27 @@ function tirerALaSouris(b) {
     if (!bouge && Math.abs(dx) > 4) { bouge = true; b.classList.add('tiree'); }
     if (bouge) b.scrollLeft = s0 - dx;
   });
-  window.addEventListener('pointerup', () => { x0 = null; b.classList.remove('tiree'); });
+  window.addEventListener('pointerup', () => { if (x0 === null) return; x0 = null; b.classList.remove('tiree'); suivreBande(); });
   b.addEventListener('click', (e) => { if (bouge) { e.stopPropagation(); e.preventDefault(); bouge = false; } }, true);
 }
 
 // Après chaque glissement : le jour affiché, et des jours en plus si l'on approche d'un bord.
-let minuterieBande = null;
+// v10 (29/11/2026, JL : « mettre un blocage doux [...] pour s'arreter sur un jour a chaque fois » ; arbitrage : le
+// glissement reste libre, au lâcher l'agenda se cale sur le jour le plus proche) : pas d'arrêt sec pendant le geste
+// (la v6 avait retiré un arrêt qui « bloque ») ; quand le doigt ou la souris est levé et que la bande ne bouge plus,
+// elle glisse doucement jusqu'au début du jour le plus proche.
+let minuterieBande = null, doigtPose = false;
 function suivreBande() {
   clearTimeout(minuterieBande);
   minuterieBande = setTimeout(() => {
     const b = $('#bande'), w = largeurJour();
     if (!w) return;
     S.jourPos = S.agPlage.de + b.scrollLeft / w;
+    const proche = Math.round(S.jourPos);
+    if (!doigtPose && !b.classList.contains('tiree') && Math.abs(S.jourPos - proche) > 0.01) {
+      S.jourPos = proche;
+      placerBande(proche, true);
+    }
     S.jourSel = Math.round(S.jourPos);
     rendreEnteteAgenda();
     // v7 : rien avant aujourd'hui ; on n'ajoute des jours que vers l'avenir.
@@ -182,6 +191,9 @@ function rendreEnteteAgenda() {
 function preparerAgenda() {
   const b = $('#bande');
   b.addEventListener('scroll', suivreBande, { passive: true });
+  b.addEventListener('touchstart', () => { doigtPose = true; }, { passive: true });
+  b.addEventListener('touchend', () => { doigtPose = false; suivreBande(); }, { passive: true });
+  b.addEventListener('touchcancel', () => { doigtPose = false; suivreBande(); }, { passive: true });
   tirerALaSouris(b);
   joursVisibles();
   window.addEventListener('resize', () => { joursVisibles(); placerBande(S.jourPos != null ? S.jourPos : S.jourSel, false); });
