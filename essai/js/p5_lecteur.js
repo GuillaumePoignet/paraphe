@@ -154,6 +154,14 @@ async function afficherPiece(p) {
   try { r = await SOURCE.lirePiece(p); }
   catch (e) { repli(e.message === 'hors-ligne' ? 'Pas de connexion : le document ne peut pas être chargé.' : e.message); return; }
   if (o.jeton !== jeton) return;
+  // v10 (29/11/2026, JL, capture « Fichier pas partagé avec le compte du script ») : quand le serveur ne peut pas
+  // lire un document Google (non partagé avec le compte de Paraphe), l'aperçu de Google s'affiche dans l'appli ;
+  // il s'ouvre si le compte Google du navigateur a accès au document.
+  if (r && r.ouvrir && p.apercu && /^https:\/\/(docs|drive)\.google\.com\//.test(p.apercu)) {
+    zone.innerHTML = '';
+    zone.append(el('iframe', { class: 'cadre-doc', src: p.apercu, title: p.nom || 'Document', allow: 'fullscreen' }));
+    return;
+  }
   if (!r || r.ouvrir) { repli((r && r.erreur) || 'Ce document s\'ouvre dans Google.'); return; }
   zone.innerHTML = '';
   if (/^image\//.test(r.mime)) {
@@ -165,7 +173,10 @@ async function afficherPiece(p) {
   if (/^audio\//.test(r.mime)) { zone.append(el('audio', { controls: true, src: URL.createObjectURL(new Blob([r.octets], { type: r.mime })) })); return; }
   try {
     const lib = await pdfjs();
-    const doc = await lib.getDocument({ data: r.octets }).promise;
+    // v10 (29/11/2026, JL : « Parfois ca marche pas l'ouverture ») : pdf.js transfère les octets à son
+    // travailleur, ce qui vide la copie gardée en mémoire ; la deuxième ouverture d'un même document
+    // échouait. On lui passe une copie.
+    const doc = await lib.getDocument({ data: r.octets.slice() }).promise;
     if (o.jeton !== jeton) { doc.destroy(); return; }
     o.doc = doc;
     o.pages = [];
@@ -176,7 +187,7 @@ async function afficherPiece(p) {
     }
     appliquerZoom();
     await dessinerPages();
-  } catch (e) { repli("Le document n'a pas pu s'afficher."); }
+  } catch (e) { console.warn('[Paraphe] affichage', e); repli("Le document n'a pas pu s'afficher."); }
 }
 
 // Chaque page est dessinée à la largeur affichée (zoom compris), nette sur l'écran du téléphone.

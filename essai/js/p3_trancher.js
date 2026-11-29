@@ -19,7 +19,10 @@
 // v4 (24/11/2026, JL : « parfois ce sont juste des infos, et elle a rien a valider »).
 function estInfo(d) { return d.type === 'info'; }
 function poleDe(d) { return POLES[d.pole] ? d.pole : 'cabinet'; }
-function filtree(d) { return !S.filtrePole || poleDe(d) === S.filtrePole; }
+// v10 (29/11/2026, JL : « mettre guillaume julien antho en focntion des comptes ») : le filtre se fait par
+// compte (la personne qui a déposé), et non plus par pôle ; la couleur reste celle de son pôle.
+function deposant(d) { return d.depose_par && d.depose_par !== 'Claude' ? d.depose_par : 'Équipe'; }
+function filtree(d) { return !S.filtrePole || deposant(d) === S.filtrePole; }
 function trierDemandes() {
   // Infos à part ; arbitrages urgents d'abord, puis par échéance ; infos de la plus récente à la plus ancienne.
   S.demandes.sort((a, b) => (estInfo(a) - estInfo(b))
@@ -34,12 +37,19 @@ function infos() { return S.demandes.filter(d => estInfo(d) && filtree(d)); }
 function rendreFiltres() {
   const z = $('#filtres');
   z.innerHTML = '';
-  const nb = k => S.demandes.filter(d => poleDe(d) === k).length;
-  Object.keys(POLES).forEach(k => {
-    const actif = S.filtrePole === k;
-    z.appendChild(el('button', { class: 'filtre' + (actif ? ' actif' : ''), style: { '--c': POLES[k].c }, 'aria-pressed': String(actif), 'data-pole': k,
-      onclick: () => { S.filtrePole = actif ? '' : k; rendreListe(); } },
-      [el('i'), POLES[k].lib, el('span', { class: 'nb' }, String(nb(k)))]));
+  // Les comptes qui ont déposé quelque chose (en attente ou tranché depuis 30 jours), le plus chargé d'abord.
+  const comptes = {};
+  S.demandes.concat(S.tranchees.map(x => x.demande)).forEach(d => {
+    const n = deposant(d);
+    if (!comptes[n]) comptes[n] = { n, c: POLES[poleDe(d)].c, nb: 0 };
+  });
+  S.demandes.forEach(d => { comptes[deposant(d)].nb++; });
+  if (S.filtrePole && !comptes[S.filtrePole]) S.filtrePole = '';
+  Object.values(comptes).sort((a, b) => b.nb - a.nb || a.n.localeCompare(b.n, 'fr')).forEach(k => {
+    const actif = S.filtrePole === k.n;
+    z.appendChild(el('button', { class: 'filtre' + (actif ? ' actif' : ''), style: { '--c': k.c }, 'aria-pressed': String(actif), 'data-compte': k.n,
+      onclick: () => { S.filtrePole = actif ? '' : k.n; rendreListe(); } },
+      [el('i'), k.n, el('span', { class: 'nb' }, String(k.nb))]));
   });
 }
 
@@ -91,7 +101,7 @@ function carteDemande(d) {
       d.mot ? el('p', { class: 'bref' }, d.mot) : null,
       ligneCreneau(d),
       cartePieces(d),
-      el('div', { class: 'pied' }, 'Déposé par ' + d.depose_par + ', ' + depuis(d.depose_le)),
+      el('div', { class: 'pied' }, 'Déposé par ' + d.depose_par + ', ' + depuis(d.depose_le) + (d.modifie_le ? ' · modifié ' + depuis(d.modifie_le) : '')),
     ]),
     // Sans pièce jointe : la réponse se donne sur la carte même.
     !avecPiece && estDeputee() ? el('div', { class: 'choix-carte' }, [
@@ -131,6 +141,7 @@ function carteEnvoi(o) {
   return el('div', { class: 'carte carte-envoi' + (o.rep ? ' repondu' : ''), style: { '--c': p.c }, 'data-id': d.id }, [
     el('div', { class: 'ligne1' }, [
       el('span', { class: 'etiq' }, [
+        o.nouveau ? el('span', { class: 'nouveau-tag' }, 'Nouveau') : null,
         d.urgent ? el('span', { class: 'urgent-tag' }, 'Urgent') : null,
         el('span', { class: 'pole', style: { '--c': p.c } }, p.lib),
         estInfo(d) ? el('span', { class: 'type' }, [icone('info'), 'Info']) : null,
@@ -142,23 +153,67 @@ function carteEnvoi(o) {
     pieces.length ? el('div', { class: 'docs' }, pieces.map(x =>
       el('button', { onclick: () => ouvrirPiece(x, pieces) }, [icone(iconePiece(x)), el('span', null, x.nom || x.titre || 'Document')]))) : null,
     blocReponse(d, o.rep),
+    // v10 (JL : « modifier les arbitrages envoyés tout moment ») : tant que Sophia n'a pas tranché.
+    !o.rep && SOURCE.modifier ? el('div', { class: 'pied-envoi' }, [
+      d.modifie_le ? el('span', { class: 'modifie' }, 'Modifié ' + depuis(d.modifie_le)) : null,
+      el('button', { class: 'b-modif-envoi', onclick: () => modifierEnvoi(d) }, [icone('crayon'), 'Modifier']),
+    ]) : null,
+    o.rep && SOURCE.archiver ? el('div', { class: 'pied-envoi' }, [
+      el('button', { class: 'b-modif-envoi b-archiver', onclick: () => archiverReponse(d.id, !S.archives.has(d.id)) }, S.archives.has(d.id) ? 'Remettre dans « Arbitrés »' : 'Archiver'),
+    ]) : null,
   ]);
 }
 
+// v10 (29/11/2026, JL : « Pour le coté collaborateur, il faudrait une partie arbitrage, une partie arbitré et une
+// partie agenda pur voir quand y'en a un nouveau arbité non ? et quand on a fini avec l'action un truc pour le sortir
+// l'archiver en historique ») : deux parties dans la liste, « Arbitrages » (en attente) et « Arbitrés » (réponses de
+// Sophia, les nouvelles marquées), l'agenda restant à côté ; « Archiver » range une réponse dans l'historique du compte.
+const CLE_VU_ARBITRES = 'paraphe.vuArbitres';
+function lireVu() { try { return Number(localStorage.getItem(CLE_VU_ARBITRES)) || 0; } catch (e) { return 0; } }
+// Vu jusqu'à la plus récente réponse reçue (ou maintenant) : une horloge de téléphone en retard ne refait pas apparaître « Nouveau ».
+function marquerVu() {
+  const t = Math.max(Date.now(), ...S.tranchees.map(x => new Date(x.le).getTime() || 0));
+  try { localStorage.setItem(CLE_VU_ARBITRES, String(t)); } catch (e) {}
+}
+function arbitresActifs() { return S.tranchees.filter(x => !S.archives.has(x.demande.id)); }
+function nouveauxArbitres() { const vu = lireVu(); return arbitresActifs().filter(x => new Date(x.le).getTime() > vu); }
+function choisirVueEquipe(v) {
+  if (S.vueEquipe === 'arbitres' && v !== 'arbitres') marquerVu();
+  S.vueEquipe = v;
+  rendreListe();
+}
 function rendreEnvois() {
+  try { if (localStorage.getItem(CLE_VU_ARBITRES) === null) marquerVu(); } catch (e) {}   // première ouverture : rien n'est « nouveau »
+  if ($('#composeur')) $('#composeur').hidden = S.vueEquipe === 'arbitres';
   rendreFiltres();
   const n = S.demandes.length;
-  $('#compte').textContent = n ? String(n) : '';
-  $('#compte').hidden = !n;
+  $('#compte').textContent = '';
+  $('#compte').hidden = true;
   rendreOnglets();
+  const actifs = arbitresActifs().filter(x => filtree(x.demande)).sort((a, b) => new Date(b.le) - new Date(a.le));
+  const nouv = nouveauxArbitres().length;
+  const seg = (v, lib, nb, point) => el('button', { class: 'seg' + (S.vueEquipe === v ? ' actif' : ''), 'data-vue': v, 'aria-pressed': String(S.vueEquipe === v), onclick: () => choisirVueEquipe(v) },
+    [lib, el('span', { class: 'nb' }, String(nb)), point ? el('span', { class: 'point-nouveau', 'aria-label': point + ' nouveau' + (point > 1 ? 'x' : '') }, String(point)) : null]);
   const zone = $('#liste');
   zone.innerHTML = '';
-  const L = envois();
-  if (!L.length) zone.appendChild(el('div', { class: 'vide' }, S.filtrePole
-    ? [el('strong', null, 'Rien pour « ' + POLES[S.filtrePole].lib + ' »'), 'Touche le filtre à nouveau pour tout revoir.']
-    : [el('strong', null, 'Aucun envoi pour l\'instant'), 'Écris ton message à Sophia ci-dessus.']));
+  zone.appendChild(el('div', { class: 'segments' }, [seg('attente', 'Arbitrages', n, 0), seg('arbitres', 'Arbitrés', arbitresActifs().length, nouv)]));
+  if (S.vueEquipe === 'arbitres') {
+    const vu = lireVu();
+    if (!actifs.length) zone.appendChild(el('div', { class: 'vide' }, [el('strong', null, S.filtrePole ? 'Rien pour « ' + S.filtrePole + ' »' : 'Aucune réponse à traiter')]));
+    actifs.forEach(x => zone.appendChild(carteEnvoi({ d: x.demande, rep: x, quand: x.le, nouveau: new Date(x.le).getTime() > vu })));
+    return;
+  }
+  const L = S.demandes.filter(filtree).sort((a, b) => new Date(b.depose_le) - new Date(a.depose_le)).map(d => ({ d, rep: null, quand: d.depose_le }));
+  if (!L.length) zone.appendChild(el('div', { class: 'vide' }, [el('strong', null, S.filtrePole ? 'Rien pour « ' + S.filtrePole + ' »' : 'Aucun arbitrage en attente')]));
   L.forEach(o => zone.appendChild(carteEnvoi(o)));
-  if (SOURCE.mode === 'serveur') zone.appendChild(el('button', { class: 'deconnexion', onclick: () => SOURCE.deconnexion() }, 'Se déconnecter de ce téléphone'));
+}
+async function archiverReponse(id, archive) {
+  try {
+    await SOURCE.archiver(id, archive);
+    rendreListe();
+    if (!$('#histo').hidden) ouvrirHistoEquipe(true);
+    toast(archive ? 'Rangé dans l\'historique.' : 'Remis dans « Arbitrés ».', archive ? () => archiverReponse(id, false) : undefined);
+  } catch (err) { toast(err.message === 'hors-ligne' ? 'Pas de connexion.' : err.message); }
 }
 
 // « Vu » touché depuis la liste : rien ne s'ouvre, l'info disparaît, Annuler possible.
@@ -181,8 +236,8 @@ function rendreListe() {
   const zone = $('#liste');
   zone.innerHTML = '';
   if (!A.length) zone.appendChild(el('div', { class: 'vide' }, S.filtrePole
-    ? [el('strong', null, 'Rien pour « ' + POLES[S.filtrePole].lib + ' »'), 'Touche le filtre à nouveau pour tout revoir.']
-    : [el('strong', null, 'Aucun arbitrage en attente'), 'Tout est à jour. Tu seras prévenue à la prochaine demande.']));
+    ? [el('strong', null, 'Rien pour « ' + S.filtrePole + ' »')]
+    : [el('strong', null, 'Aucun arbitrage en attente')]));
   A.forEach(d => zone.appendChild(carteDemande(d)));
   if (I.length) {
     zone.appendChild(el('h2', { class: 'titre-info' }, ['Pour info ', el('span', { class: 'compte-info' }, String(I.length))]));
@@ -255,9 +310,9 @@ function rendreFiche(d) {
       c.lieu ? el('p', { class: 'meta' }, c.lieu) : null,
       conflit
         ? el('div', { class: 'etat conflit' }, [icone('alerte'), el('span', null, conflit.journee
-            ? 'Ce jour-là, tu as « ' + conflit.titre + ' » toute la journée.'
-            : 'Tu as déjà « ' + conflit.titre + ' » à cette heure (' + heure(conflit.debut) + ' - ' + heure(conflit.fin) + ').')])
-        : el('div', { class: 'etat libre' }, [icone('ok'), el('span', null, 'Ce créneau est libre dans ton agenda.')]),
+            ? 'Conflit avec « ' + conflit.titre + ' » (toute la journée).'
+            : 'Conflit avec « ' + conflit.titre + ' » (' + heure(conflit.debut) + ' - ' + heure(conflit.fin) + ').')])
+        : el('div', { class: 'etat libre' }, [icone('ok'), el('span', null, 'Créneau libre.')]),
     ]));
   }
   corps.appendChild(el('p', { class: 'meta' }, 'Déposé par ' + d.depose_par + ', ' + depuis(d.depose_le) + (pieces.length ? '' : '. Aucune pièce jointe.')));
@@ -266,9 +321,9 @@ function rendreFiche(d) {
 
 // ---------- Feuille de réponse : texte libre et message vocal ----------
 const CHOIX = {
-  oui: { titre: 'Oui', bouton: 'Envoyer mon oui', c: 'var(--oui)', lib: 'Oui' },
+  oui: { titre: 'Oui', bouton: 'Envoyer le oui', c: 'var(--oui)', lib: 'Oui' },
   revoir: { titre: 'À revoir', bouton: "Renvoyer à l'équipe", c: 'var(--revoir)', lib: 'À revoir' },
-  non: { titre: 'Non', bouton: 'Envoyer mon non', c: 'var(--non)', lib: 'Non' },
+  non: { titre: 'Non', bouton: 'Envoyer le non', c: 'var(--non)', lib: 'Non' },
   vu: { lib: 'Vu', c: 'var(--accent)' },
 };
 let enreg = null;   // enregistrement en cours : { rec, morceaux, debut, minuterie }
@@ -281,7 +336,7 @@ function ouvrirFeuille(choix, demande) {
   const f = $('#feuille');
   f.innerHTML = '';
   let vocal = null;    // { blob, mime, duree, url }
-  const zone = el('textarea', { id: 'commentaire', rows: '3', placeholder: choix === 'oui' ? 'Un mot pour l\'équipe (facultatif)' : 'Ton commentaire (facultatif)', 'aria-label': 'Commentaire' });
+  const zone = el('textarea', { id: 'commentaire', rows: '3', placeholder: 'Commentaire (facultatif)', 'aria-label': 'Commentaire' });
   const blocVocal = el('div', { class: 'vocal' });
   function rendreVocal(etat) {
     blocVocal.innerHTML = '';
@@ -320,7 +375,7 @@ function ouvrirFeuille(choix, demande) {
       rendreVocal('enreg');
     } catch (e) {
       enreg = null;
-      toast("Le micro n'est pas accessible. Autorise-le dans les réglages, ou écris ton commentaire.");
+      toast('Micro non autorisé (réglages du téléphone).');
       rendreVocal();
     }
   }
@@ -332,7 +387,7 @@ function ouvrirFeuille(choix, demande) {
     el('div', { class: 'saisie' }, [zone]),
     blocVocal,
     el('button', { class: 'envoyer', style: { background: ch.c }, onclick: () => {
-      if (enreg) { toast("Arrête d'abord l'enregistrement."); return; }
+      if (enreg) { toast('Enregistrement en cours.'); return; }
       decider(choix, zone.value.trim(), vocal);
     } }, ch.bouton),
   );
@@ -368,7 +423,7 @@ function enregistrer(d, choix, commentaire, vocal, depuisListe) {
     const i = S.tranchees.indexOf(trace); if (i >= 0) S.tranchees.splice(i, 1);
     if (!S.demandes.includes(d)) S.demandes.splice(Math.min(idx, S.demandes.length), 0, d);
     rendreListe();
-    toast(err.message === 'hors-ligne' ? "Pas de connexion. Ta réponse n'est pas partie, réessaie." : 'Pas envoyé : ' + err.message);
+    toast(err.message === 'hors-ligne' ? 'Pas de connexion : réponse non envoyée.' : 'Pas envoyé : ' + err.message);
   });
   return ajout;
 }
@@ -387,7 +442,7 @@ function decider(choix, commentaire, vocal) {
   S.ouverte = null;
   depiler(PILE.length, () => { if (suivante) ouvrirArbitrage(suivante.id); });
   const qui = d.depose_par === 'Claude' || !d.depose_par ? "l'équipe" : d.depose_par;
-  toast(choix === 'vu' ? 'Marqué comme vu.' : CHOIX[choix].lib + ' envoyé à ' + qui + (ajout ? '. Mis à ton agenda.' : '.'), annulerDerniere);
+  toast(choix === 'vu' ? 'Marqué comme vu.' : CHOIX[choix].lib + ' envoyé à ' + qui + (ajout ? '. Ajouté à l\'agenda.' : '.'), annulerDerniere);
 }
 
 function annulerDerniere() {
@@ -415,11 +470,25 @@ function toast(texte, annuler) {
 }
 
 // ---------- Déjà arbitré / Réponses ----------
-function ouvrirHisto() {
+// v10 : côté équipe, l'historique montre les réponses archivées, qu'on peut remettre dans « Arbitrés ».
+function ouvrirHistoEquipe(redessiner) {
   const h = $('#histo');
   h.innerHTML = '';
-  const corps = el('div', { class: 'corps' }, [el('h1', null, estDeputee() ? 'Déjà arbitré' : 'Réponses de Sophia')]);
-  if (!S.tranchees.length) corps.appendChild(el('div', { class: 'vide', style: { marginTop: '14px' } }, 'Aucune décision pour l\'instant.'));
+  const L = S.tranchees.filter(x => S.archives.has(x.demande.id) && filtree(x.demande)).sort((a, b) => new Date(b.le) - new Date(a.le));
+  const corps = el('div', { class: 'corps' }, [el('h1', null, 'Historique')]);
+  if (!L.length) corps.appendChild(el('div', { class: 'vide', style: { marginTop: '14px' } }, 'Aucune réponse archivée.'));
+  L.forEach(x => corps.appendChild(carteEnvoi({ d: x.demande, rep: x, quand: x.le })));
+  h.append(el('div', { class: 'barre' }, [el('button', { class: 'retour', onclick: () => depiler() }, [icone('retour'), 'Retour'])]), el('div', { class: 'defile' }, corps));
+  if (redessiner) return;
+  h.hidden = false; $('#voile-ecran').hidden = false;
+  empiler(() => { h.hidden = true; $('#voile-ecran').hidden = $('#fiche').hidden && $('#lecteur').hidden; });
+}
+function ouvrirHisto() {
+  if (!estDeputee()) return ouvrirHistoEquipe();
+  const h = $('#histo');
+  h.innerHTML = '';
+  const corps = el('div', { class: 'corps' }, [el('h1', null, estDeputee() ? 'Historique' : 'Réponses de Sophia')]);
+  if (!S.tranchees.length) corps.appendChild(el('div', { class: 'vide', style: { marginTop: '14px' } }, 'Aucune décision.'));
   S.tranchees.forEach(x => {
     const ch = CHOIX[x.choix] || CHOIX.vu;
     const v = x.vocal || x.demande.vocal;
@@ -432,7 +501,6 @@ function ouvrirHisto() {
       v ? zoneVocal : null,
     ]));
   });
-  if (SOURCE.mode === 'serveur') corps.appendChild(el('button', { class: 'deconnexion', onclick: () => SOURCE.deconnexion() }, 'Se déconnecter de ce téléphone'));
   h.append(el('div', { class: 'barre' }, [el('button', { class: 'retour', onclick: () => depiler() }, [icone('retour'), 'Retour'])]), el('div', { class: 'defile' }, corps));
   h.hidden = false; $('#voile-ecran').hidden = false;
   empiler(() => { h.hidden = true; $('#voile-ecran').hidden = $('#fiche').hidden && $('#lecteur').hidden; });

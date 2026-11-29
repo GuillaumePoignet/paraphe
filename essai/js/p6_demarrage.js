@@ -6,8 +6,11 @@ function rendreOnglets() {
   const n = S.demandes.filter(d => !estInfo(d)).length;
   const ot = $('#o-trancher'), oa = $('#o-agenda');
   ot.innerHTML = ''; oa.innerHTML = '';
-  ot.append(icone('liste'), estDeputee() ? 'Arbitrages' : 'Envois');
+  ot.append(icone('liste'), 'Arbitrages');
   if (estDeputee() && n) ot.append(el('span', { class: 'pastille' }, String(n)));
+  // v10 : côté équipe, l'onglet signale les nouvelles réponses de Sophia.
+  const nouv = !estDeputee() && typeof nouveauxArbitres === 'function' ? nouveauxArbitres().length : 0;
+  if (nouv) ot.append(el('span', { class: 'pastille nouveau' }, String(nouv)));
   oa.append(icone('agenda'), 'Agenda');
   ot.setAttribute('aria-selected', String(S.onglet === 'trancher'));
   oa.setAttribute('aria-selected', String(S.onglet === 'agenda'));
@@ -30,9 +33,11 @@ function toutRendre() {
   // salutation retirées (JL : « tu n'a pas enlevé toute cette artie inutile »).
   // v6 (JL : « où est-ce qu'on voit les retours de Sophia ? ») : côté équipe, les réponses
   // sont sur les envois mêmes ; plus de lien « Réponses ».
-  $('#btn-histo').textContent = 'Déjà arbitré';
-  $('#btn-histo').hidden = !estDeputee();
-  $('#titre-txt').textContent = estDeputee() ? 'Arbitrages' : 'Envois';
+  // v10 (29/11/2026, JL : « Renomer histoirque ») ; la déconnexion passe dans le menu ⋮.
+  $('#btn-histo').textContent = 'Historique';
+  $('#btn-deco').hidden = SOURCE.mode !== 'serveur';
+  $('#btn-histo').hidden = false;   // v10 : l'équipe a aussi son historique (réponses archivées)
+  $('#titre-txt').textContent = 'Arbitrages';
   $('#hors-ligne').hidden = !S.horsLigne;
   rendreAlerte();
   rendreListe();
@@ -50,10 +55,15 @@ function afficherConnexion() {
   const c = $('#connexion');
   c.hidden = false;
   c.innerHTML = '';
-  const nom = el('input', { id: 'c-nom', autocomplete: 'username', autocapitalize: 'words', placeholder: 'Ton prénom', 'aria-label': 'Prénom' });
-  const code = el('input', { id: 'c-code', type: 'password', autocomplete: 'current-password', placeholder: 'Ton code', 'aria-label': 'Code' });
+  // v10 (29/11/2026, JL : « Enlever "une seule fois sur ce telphone". Mettrez en mode prob: identifiant, mdp ») :
+  // libellés Identifiant et Mot de passe au-dessus des champs, sous-titre retiré, bouton « Se connecter ».
+  // L'identifiant reste le prénom du compte, sans distinction de majuscules côté serveur.
+  const nom = el('input', { id: 'c-nom', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false' });
+  const code = el('input', { id: 'c-code', type: 'password', autocomplete: 'current-password' });
   const msg = el('p', { class: 'c-msg', role: 'alert' });
-  const bouton = el('button', { class: 'c-entrer', type: 'submit' }, 'Entrer');
+  const ENTRER = 'Se connecter';
+  const bouton = el('button', { class: 'c-entrer', type: 'submit' }, ENTRER);
+  const champ = (id, libelle, input) => el('label', { class: 'c-champ', for: id }, [el('span', { class: 'c-lib' }, libelle), input]);
   const form = el('form', { class: 'c-boite', onsubmit: async (e) => {
     e.preventDefault();
     msg.textContent = ''; bouton.disabled = true; bouton.textContent = 'Un instant...';
@@ -63,24 +73,33 @@ function afficherConnexion() {
       await SOURCE.recharger();
       ouvrirDepuisLien();
     } catch (err) {
-      msg.textContent = err.message === 'hors-ligne' ? 'Pas de connexion internet.' : err.message;
+      msg.textContent = err.message === 'hors-ligne' ? 'Pas de connexion internet.'
+        : /^Prénom ou code incorrect/.test(err.message) ? 'Identifiant ou mot de passe incorrect.'
+        : /^Trop d'essais/.test(err.message) ? 'Trop de tentatives. Nouvel essai possible dans 15 minutes.' : err.message;
     }
-    bouton.disabled = false; bouton.textContent = 'Entrer';
+    bouton.disabled = false; bouton.textContent = ENTRER;
   } }, [
     el('div', { class: 'c-logo' }, icone('paraphe')),
     el('h1', null, 'Paraphe'),
-    el('p', { class: 'c-sous' }, 'Une seule fois sur ce téléphone.'),
-    nom, code, msg, bouton,
+    champ('c-nom', 'Identifiant', nom), champ('c-code', 'Mot de passe', code), msg, bouton,
   ]);
   c.append(form);
   setTimeout(() => nom.focus(), 50);
 }
+
+// ---------- Menu ⋮ (v10) ----------
+function ouvrirMenu() { $('#menu').hidden = false; $('#btn-menu').setAttribute('aria-expanded', 'true'); }
+function fermerMenu() { $('#menu').hidden = true; $('#btn-menu').setAttribute('aria-expanded', 'false'); }
 
 // ---------- Démarrage ----------
 async function demarrer() {
   $('#o-trancher').addEventListener('click', () => choisirOnglet('trancher'));
   $('#o-agenda').addEventListener('click', () => choisirOnglet('agenda'));
   $('#btn-histo').addEventListener('click', ouvrirHisto);
+  $('#btn-menu').append(icone('menu'));
+  $('#btn-menu').addEventListener('click', (e) => { e.stopPropagation(); $('#menu').hidden ? ouvrirMenu() : fermerMenu(); });
+  $('#btn-deco').addEventListener('click', () => { fermerMenu(); SOURCE.deconnexion(); });
+  document.addEventListener('click', (e) => { if (!$('#menu').hidden && !e.target.closest('.menu-zone')) fermerMenu(); });
   $('#voile').addEventListener('click', () => depiler());
   $('#voile-ecran').addEventListener('click', () => depiler(PILE.length));
   preparerAgenda();
@@ -105,7 +124,16 @@ function ouvrirDepuisLien() {
   const m = location.hash.match(/d=([\w-]+)/);
   if (!m || !S.moi) return;
   // v6 : côté équipe, l'alerte d'une réponse amène sur l'envoi, qui porte la réponse.
-  if (!estDeputee()) { choisirOnglet('trancher'); eclairerEnvoi(m[1]); return; }
+  if (!estDeputee()) {
+    // v10 : une réponse s'affiche dans « Arbitrés » (ou l'historique si elle est archivée), un envoi dans « Arbitrages ».
+    choisirOnglet('trancher');
+    const t = S.tranchees.find(x => x.demande.id === m[1]);
+    if (t && S.archives.has(m[1])) { ouvrirHisto(); return; }
+    const v = t ? 'arbitres' : 'attente';
+    if (S.vueEquipe !== v) choisirVueEquipe(v);
+    eclairerEnvoi(m[1]);
+    return;
+  }
   if (S.demandes.some(x => x.id === m[1])) { choisirOnglet('trancher'); ouvrirArbitrage(m[1]); }   // v5 : la pièce s'ouvre directement
   else if (S.tranchees.some(x => x.demande.id === m[1])) ouvrirHisto();
 }

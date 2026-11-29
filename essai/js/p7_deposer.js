@@ -37,6 +37,7 @@ async function televerserTout(pieces, etape) {
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
     if (p.url) { prets.push({ url: p.url }); continue; }
+    if (p.existante) { prets.push(p.existante); continue; }   // v10 : pièce déjà jointe, gardée telle quelle
     if (etape) etape(i + 1, pieces.length, 0);
     const r = p.fichier.size > SEUIL_DIRECT
       ? await SOURCE.envoyerGros(p.fichier, (f) => { if (etape) etape(i + 1, pieces.length, f); })
@@ -60,7 +61,7 @@ function decouperMessage(texte, pieces) {
   return { titre: titre.slice(0, 300), mot, liens };
 }
 
-const COMPO = { pieces: [] };   // pièces en attente d'envoi : { fichier } ou { url }
+const COMPO = { pieces: [], edition: null };   // pièces en attente d'envoi : { fichier }, { url } ou { existante } ; edition : demande en cours de modification
 
 function rendreComposeur() {
   let z = $('#composeur');
@@ -91,8 +92,8 @@ function rendreComposeur() {
   function rendrePieces() {
     liste.innerHTML = '';
     COMPO.pieces.forEach((p, i) => liste.append(el('span', { class: 'm-pj' }, [
-      icone(p.fichier ? 'note' : 'lien'),
-      el('span', { class: 'm-nom' }, p.fichier ? p.fichier.name : p.url),
+      icone(p.fichier || p.existante ? 'note' : 'lien'),
+      el('span', { class: 'm-nom' }, p.fichier ? p.fichier.name : p.existante ? (p.existante.nom || 'Document') : p.url),
       p.fichier ? el('small', null, taille(p.fichier.size)) : null,
       el('button', { type: 'button', 'aria-label': 'Retirer', onclick: () => { COMPO.pieces.splice(i, 1); rendrePieces(); } }, icone('non')),
     ])));
@@ -112,7 +113,7 @@ function rendreComposeur() {
     msg.textContent = '';
     const texte = zone.value;
     const { titre, mot, liens } = decouperMessage(texte, COMPO.pieces);
-    if (!titre) { msg.textContent = 'Écris ton message, ou joins un fichier.'; zone.focus(); return; }
+    if (!titre) { msg.textContent = 'Message ou fichier requis.'; zone.focus(); return; }
     const pieces = COMPO.pieces.concat(liens.map(u => ({ url: u })));
     envoyer.disabled = true; zone.disabled = true;
     const lib = $('span', envoyer);
@@ -125,20 +126,44 @@ function rendreComposeur() {
       const q = { type: caseInfo.checked ? 'info' : 'message', titre, pieces: prets };
       if (mot) q.mot = mot;
       if (caseUrgent.checked) q.urgent = true;
-      const r = await SOURCE.deposer(q);
+      const modif = COMPO.edition;
+      if (modif) await SOURCE.modifier(modif.id, q); else await SOURCE.deposer(q);
       zone.value = ''; ajuster(); COMPO.pieces = []; rendrePieces();
       caseInfo.checked = false; caseUrgent.checked = false;
+      finirEdition();
       await SOURCE.recharger();
-      toast(q.type === 'info' ? 'Envoyé pour info.' : 'Envoyé.' + (r && r.alertes ? ' Sophia est prévenue.' : ''));
+      toast(modif ? 'Modification enregistrée.' : q.type === 'info' ? 'Envoyé pour info.' : 'Envoyé.');
     } catch (err) {
-      msg.textContent = err.message === 'hors-ligne' ? "Pas de connexion, rien n'est parti." : err.message;
+      msg.textContent = err.message === 'hors-ligne' ? 'Pas de connexion : envoi impossible.' : err.message;
     }
-    envoyer.disabled = false; zone.disabled = false; lib.textContent = 'Envoyer';
+    envoyer.disabled = false; zone.disabled = false; lib.textContent = COMPO.edition ? 'Enregistrer' : 'Envoyer';
   }
   envoyer.addEventListener('click', partir);
 
+  // v10 (29/11/2026, JL : « ajouter la possibilité coté collaborateur de modifier les arbitrages envoyés tout moment ») :
+  // le message revient dans la zone d'écriture, avec ses pièces et ses cases ; « Enregistrer » remplace « Envoyer ».
+  const bandeau = el('div', { class: 'm-edition', hidden: true });
+  function finirEdition() {
+    COMPO.edition = null; bandeau.hidden = true; bandeau.innerHTML = '';
+    $('span', envoyer).textContent = 'Envoyer';
+  }
+  COMPO.editer = (d) => {
+    COMPO.edition = { id: d.id };
+    zone.value = d.titre + (d.mot ? '\n' + d.mot : '');
+    COMPO.pieces = (d.pieces || []).map(p => ({ existante: p }));
+    caseInfo.checked = estInfo(d); caseUrgent.checked = !!d.urgent && !estInfo(d);
+    msg.textContent = '';
+    rendrePieces(); ajuster();
+    bandeau.hidden = false; bandeau.innerHTML = '';
+    bandeau.append(el('span', null, 'Modification : « ' + d.titre + ' »'),
+      el('button', { type: 'button', onclick: () => { zone.value = ''; COMPO.pieces = []; rendrePieces(); ajuster(); caseInfo.checked = caseUrgent.checked = false; finirEdition(); } }, 'Annuler'));
+    $('span', envoyer).textContent = 'Enregistrer';
+    z.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    zone.focus();
+  };
+
   z = el('div', { id: 'composeur', class: 'composeur' }, [
-    zone, liste,
+    bandeau, zone, liste,
     el('div', { class: 'm-bas' }, [
       el('button', { class: 'm-trombone', type: 'button', 'aria-label': 'Joindre un fichier', title: 'Joindre un fichier', onclick: () => choixFichier.click() }, icone('trombone')),
       el('label', { class: 'm-case' }, [caseInfo, el('span', null, 'Info')]),
@@ -151,13 +176,15 @@ function rendreComposeur() {
   preparerGlisser();
 }
 
+function modifierEnvoi(d) { rendreComposeur(); if (COMPO.editer) COMPO.editer(d); }
+
 // Glisser un fichier n'importe où dans la fenêtre : sur un rendez-vous de l'agenda, il s'y
 // rattache ; ailleurs, il rejoint le message en cours.
 let GLISSE = 0;
 function preparerGlisser() {
   if (preparerGlisser.fait) return;
   preparerGlisser.fait = true;
-  const voile = el('div', { class: 'voile-glisser', hidden: true }, el('div', null, [icone('trombone'), el('span', null, 'Lâche le fichier pour l\'ajouter à ton message')]));
+  const voile = el('div', { class: 'voile-glisser', hidden: true }, el('div', null, [icone('trombone'), el('span', null, 'Déposer le fichier ici')]));
   document.body.appendChild(voile);
   const avecFichiers = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
   window.addEventListener('dragenter', (e) => { if (estDeputee() || !avecFichiers(e)) return; GLISSE++; voile.hidden = false; });
@@ -195,10 +222,45 @@ async function joindreAuRdv(id, fichiers) {
     await SOURCE.recharger();
     rendreAgenda();
     toast(fl.length > 1 ? fl.length + ' fichiers joints au rendez-vous.' : 'Joint au rendez-vous.');
-  } catch (err) { toast(err.message === 'hors-ligne' ? "Pas de connexion, rien n'est parti." : err.message); }
+  } catch (err) { toast(err.message === 'hors-ligne' ? 'Pas de connexion : envoi impossible.' : err.message); }
 }
-function choisirPourRdv(id) {
+function choisirFichierRdv(id) {
   const i = el('input', { type: 'file', multiple: true, hidden: true, onchange: (ev) => { joindreAuRdv(id, ev.target.files); i.remove(); } });
   document.body.appendChild(i);
   i.click();
+}
+// v10 (29/11/2026, JL : « pour dans l'agenda, aussi pouvoi mettre le lien google plutot qu'un fichier ») :
+// « Joindre » ouvre une feuille : un lien Google collé, ou un fichier.
+async function joindreLienRdv(id, url) {
+  const e = S.agenda.find(x => x.id === id);
+  if (!e) return;
+  try {
+    await SOURCE.deposerDoc({ evenement: id, titre: '', pieces: [{ url }] });
+    await SOURCE.recharger();
+    rendreAgenda();
+    toast('Lien joint au rendez-vous.');
+  } catch (err) { toast(err.message === 'hors-ligne' ? 'Pas de connexion : envoi impossible.' : err.message); }
+}
+function choisirPourRdv(id) {
+  const e = S.agenda.find(x => x.id === id);
+  if (!e) return;
+  const f = $('#feuille');
+  f.innerHTML = '';
+  const lien = el('input', { class: 'j-lien', type: 'url', inputmode: 'url', placeholder: 'Lien Google (Docs, Drive)', 'aria-label': 'Lien Google' });
+  const msg = el('p', { class: 'c-msg', role: 'alert' });
+  const fermer = () => depiler();
+  f.append(
+    el('div', { class: 'poignee' }),
+    el('h3', null, 'Joindre à « ' + e.titre + ' »'),
+    lien, msg,
+    el('button', { class: 'envoyer', type: 'button', style: { background: 'var(--accent)' }, onclick: () => {
+      const u = ((lien.value || '').match(RE_LIEN) || [])[0];
+      if (!u) { msg.textContent = 'Lien invalide.'; lien.focus(); return; }
+      fermer(); joindreLienRdv(id, u);
+    } }, 'Joindre le lien'),
+    el('button', { class: 'j-fichier', type: 'button', onclick: () => { fermer(); choisirFichierRdv(id); } }, [icone('trombone'), 'Choisir un fichier']),
+  );
+  f.hidden = false; $('#voile').hidden = false;
+  empiler(() => { f.hidden = true; $('#voile').hidden = true; });
+  setTimeout(() => lien.focus(), 50);
 }

@@ -73,7 +73,7 @@ function donneesExemple() {
     { id: 'q4', type: 'message', pole: 'com', depose_par: 'Julien', depose_le: ilYa(25), echeance: ilYa(25),
       titre: 'Vidéo courte sur la séance de mardi',
       pieces: [Object.assign(pieceExemple('Extrait séance.mp4', '', 'video/mp4'), { video: true })] },
-    { id: 'q5', type: 'media', pole: 'com', depose_par: 'Communication', depose_le: ilYa(300), echeance: aJour(3, 12),
+    { id: 'q5', type: 'media', pole: 'com', depose_par: 'Julien', depose_le: ilYa(300), echeance: aJour(3, 12),
       titre: 'Invitation dans la matinale de Radio Exemple',
       creneau: { debut: aJour(1, 9, 15), fin: aJour(1, 9, 30), lieu: 'Studio, 11e' },
       mot: 'Radio locale, émission matinale. Audience à vérifier.' },
@@ -129,6 +129,15 @@ const SOURCE = {
     q.echeance = q.echeance || q.depose_le;
     q.pieces = (q.pieces || []).map(p => p.url ? pieceExemple(p.url) : p);
     S.demandes.push(q); return { ok: true, id: q.id };
+  },
+  async archiver(id, archive) { if (archive) S.archives.add(id); else S.archives.delete(id); return { ok: true }; },
+  async modifier(id, q) {
+    const d = S.demandes.find(x => x.id === id);
+    if (!d) throw new Error('Déjà tranchée : modification impossible.');
+    d.titre = q.titre; d.mot = q.mot || ''; d.pieces = (q.pieces || []).map(p => p.url ? pieceExemple(p.url) : p);
+    if (d.type === 'message' || d.type === 'info') d.type = q.type;
+    d.urgent = !!q.urgent && d.type !== 'info'; d.modifie_le = new Date().toISOString();
+    return { ok: true, id };
   },
   async deposerDoc(o) {
     const e = S.agenda.find(x => x.id === o.evenement);
