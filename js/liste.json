@@ -2,15 +2,15 @@
  "morceaux": [
   {
    "nom": "p1_base.js",
-   "empreinte": "6452a1b77a"
+   "empreinte": "d23c6cef72"
   },
   {
    "nom": "p2_serveur.js",
-   "empreinte": "76e8a403ea"
+   "empreinte": "b91cd3b884"
   },
   {
    "nom": "p3_trancher.js",
-   "empreinte": "f01ddd7d65"
+   "empreinte": "2d758c742e"
   },
   {
    "nom": "p4_agenda.js",
@@ -22,7 +22,7 @@
   },
   {
    "nom": "p6_demarrage.js",
-   "empreinte": "ce1f3bdc0f"
+   "empreinte": "e7d94ecfe6"
   },
   {
    "nom": "p7_deposer.js",
