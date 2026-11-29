@@ -10,17 +10,28 @@ if (CFG.firebase) {
   firebase.messaging();
 }
 
-const CACHE = 'paraphe-v7';
+const CACHE = 'paraphe-v8';
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-// Réseau d'abord, copie gardée en secours, pour les fichiers de l'appli seulement.
+// v8 (26/11/2026, JL : « ça rame [...] Même pour rentrer dans l'appli ») :
+// - fichiers marqués d'une empreinte (?v=...), bibliothèques, polices, icônes : la copie gardée
+//   d'abord, sans attendre le réseau (une nouvelle version porte une nouvelle empreinte) ;
+// - la page, la liste des morceaux, le réglage : le réseau d'abord, mais au plus 2,5 secondes,
+//   puis la copie gardée (réseau lent ou absent).
+function garder(req, r) { if (r && r.ok) { const copie = r.clone(); caches.open(CACHE).then(c => c.put(req, copie)); } return r; }
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== self.location.origin) return;
-  e.respondWith(fetch(e.request).then(r => {
-    if (r.ok) { const copie = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copie)); }
-    return r;
-  }).catch(() => caches.match(e.request, { ignoreSearch: true })));
+  const fige = /[?&]v=/.test(u.search) || /\/(lib|polices|icones)\//.test(u.pathname);
+  if (fige) {
+    e.respondWith(caches.match(e.request).then(c => c || fetch(e.request).then(r => garder(e.request, r))));
+    return;
+  }
+  const reseau = fetch(e.request).then(r => garder(e.request, r));
+  const delai = new Promise(ok => setTimeout(ok, 2500)).then(() => caches.match(e.request, { ignoreSearch: true }));
+  e.respondWith(Promise.race([reseau, delai.then(c => c || reseau)])
+    .then(r => r || reseau)
+    .catch(() => caches.match(e.request, { ignoreSearch: true })));
 });

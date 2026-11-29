@@ -325,6 +325,10 @@ body.equipe .vu-rapide{display:none}
 .joindre svg{width:15px;height:15px}
 .joindre:hover{color:var(--accent);border-color:var(--accent)}
 
+/* v8 : vidéo dans la visionneuse (lecteur de Google, ou lecteur du téléphone) */
+.cadre-video{width:100%;height:calc(100vh - 190px);min-height:280px}
+.cadre-video iframe{width:100%;height:100%;border:0;border-radius:var(--rayon-p);background:#000}
+.video-locale{width:100%;max-height:calc(100vh - 190px);background:#000;border-radius:var(--rayon-p)}
 /* Envois de l'équipe, avec la réponse de Sophia sur le message même */
 .carte-envoi{padding:13px 15px 12px 17px}
 .carte-envoi .docs{margin-top:9px}
