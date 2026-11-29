@@ -54,18 +54,16 @@ function rendreFiltres() {
 }
 
 // ---------- Cartes ----------
+// v10 (29/11/2026, JL : « Enlever legsitieque cabinet com en haut. Mettre une seule fois la date par post mais en mode
+// depuis cb de temps ça y est. Le urgent l'enlever et juste genre faire un contour rouge pour s'en rendre compte ») :
+// plus de pôle ni d'étiquette « Urgent » (contour rouge de la carte) ; la date n'est plus qu'en bas, « il y a... ».
+// Reste en haut : le genre (rendez-vous, vidéo...) et une vraie échéance, s'il y en a.
 function etiquettes(d) {
   const t = TYPES[d.type] || TYPES.note;
-  const p = POLES[poleDe(d)];
-  return el('div', { class: 'ligne1' }, [
-    el('span', { class: 'etiq' }, [
-      d.urgent ? el('span', { class: 'urgent-tag' }, 'Urgent') : null,
-      el('span', { class: 'pole', style: { '--c': p.c } }, p.lib),
-      d.type === 'message' ? null : el('span', { class: 'type' }, [icone(estInfo(d) ? 'info' : d.type), t.lib]),
-    ]),
-    sansEcheance(d) ? el('span', { class: 'echeance' }, depuis(d.depose_le))
-      : el('span', { class: 'echeance' + (estUrgent(d.echeance) ? ' urgent' : '') }, echeanceTexte(d.echeance)),
-  ]);
+  const genre = d.type === 'message' ? null : el('span', { class: 'type' }, [icone(estInfo(d) ? 'info' : d.type), t.lib]);
+  const ech = sansEcheance(d) ? null : el('span', { class: 'echeance' + (estUrgent(d.echeance) ? ' urgent' : '') }, echeanceTexte(d.echeance));
+  if (!genre && !ech) return null;
+  return el('div', { class: 'ligne1' }, [el('span', { class: 'etiq' }, [genre]), ech]);
 }
 
 function ligneCreneau(d) {
@@ -89,7 +87,7 @@ function carteDemande(d) {
     // v4 (JL : « pas besoin d'ouvrir l'info pour appuyer sur vu ») : « Vu » sur la carte.
     return el('div', { class: 'carte carte-info', style: { '--c': p.c }, 'data-id': d.id }, [
       el('button', { class: 'ouvrir-info', onclick: () => ouvrirArbitrage(d.id) }, [etiquettes(d), el('h3', null, d.titre),
-        d.mot ? el('p', { class: 'bref' }, d.mot) : null, cartePieces(d), el('div', { class: 'pied' }, 'Déposé par ' + d.depose_par)]),
+        d.mot ? el('p', { class: 'bref' }, d.mot) : null, cartePieces(d), el('div', { class: 'pied' }, 'Déposé par ' + d.depose_par + ', ' + depuis(d.depose_le))]),
       estDeputee() ? el('button', { class: 'vu-rapide', 'aria-label': 'Marquer comme vu', onclick: () => vuDepuisListe(d) }, [icone('oui'), 'Vu']) : null,
     ]);
   }
@@ -138,12 +136,10 @@ function blocReponse(d, rep) {
 
 function carteEnvoi(o) {
   const d = o.d, p = POLES[poleDe(d)], pieces = d.pieces || [];
-  return el('div', { class: 'carte carte-envoi' + (o.rep ? ' repondu' : ''), style: { '--c': p.c }, 'data-id': d.id }, [
+  return el('div', { class: 'carte carte-envoi' + (o.rep ? ' repondu' : '') + (d.urgent ? ' est-urgent' : ''), style: { '--c': p.c }, 'data-id': d.id }, [
     el('div', { class: 'ligne1' }, [
       el('span', { class: 'etiq' }, [
         o.nouveau ? el('span', { class: 'nouveau-tag' }, 'Nouveau') : null,
-        d.urgent ? el('span', { class: 'urgent-tag' }, 'Urgent') : null,
-        el('span', { class: 'pole', style: { '--c': p.c } }, p.lib),
         estInfo(d) ? el('span', { class: 'type' }, [icone('info'), 'Info']) : null,
       ]),
       el('span', { class: 'echeance' }, d.depose_par + ', ' + depuis(d.depose_le)),

@@ -74,7 +74,12 @@ function depuis(d) {
   if (min < 60) return 'il y a ' + min + ' min';
   const h = Math.round(min / 60);
   if (h < 24 && ecartJours(d, maintenant()) === 0) return 'il y a ' + h + ' h';
-  return nomJour(d);
+  // v10 (29/11/2026, JL : « Mettre une seule fois la date par post mais en mode depuis cb de temps ça y est »).
+  const j = -ecartJours(d, maintenant());
+  if (j <= 1) return 'hier';
+  if (j < 31) return 'il y a ' + j + ' jours';
+  const m = Math.round(j / 30);
+  return 'il y a ' + m + ' mois';
 }
 function majuscule(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
