@@ -72,7 +72,7 @@ function donneesExemple() {
       pieces: [pieceExemple('Amendement article 3.pdf', 'amendement')] },
     { id: 'q4', type: 'message', pole: 'com', depose_par: 'Julien', depose_le: ilYa(25), echeance: ilYa(25),
       titre: 'Vidéo courte sur la séance de mardi',
-      pieces: [pieceExemple('Extrait séance.mp4', '', 'video/mp4')] },
+      pieces: [Object.assign(pieceExemple('Extrait séance.mp4', '', 'video/mp4'), { video: true })] },
     { id: 'q5', type: 'media', pole: 'com', depose_par: 'Communication', depose_le: ilYa(300), echeance: aJour(3, 12),
       titre: 'Invitation dans la matinale de Radio Exemple',
       creneau: { debut: aJour(1, 9, 15), fin: aJour(1, 9, 30), lieu: 'Studio, 11e' },
@@ -117,6 +117,13 @@ const SOURCE = {
   async decider() {},
   async annuler() {},
   async televerser(nom, mime) { return { ok: true, piece: pieceExemple(nom, '', mime) }; },
+  // v8 : l'envoi direct, simulé (progression en dix pas).
+  async envoyerGros(fichier, progression) {
+    for (let i = 1; i <= 10; i++) { await new Promise(ok => setTimeout(ok, 40)); if (progression) progression(i / 10); }
+    const p = pieceExemple(fichier.name, '', fichier.type);
+    if (/^video\//.test(fichier.type)) p.video = true;
+    return { ok: true, piece: p };
+  },
   async deposer(q) {
     q.id = 'q' + Date.now(); q.depose_par = S.moi.nom; q.depose_le = new Date().toISOString(); q.pole = S.moi.pole || 'cabinet';
     q.echeance = q.echeance || q.depose_le;

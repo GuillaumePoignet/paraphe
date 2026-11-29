@@ -10,7 +10,7 @@
   },
   {
    "nom": "p2_donnees.js",
-   "empreinte": "ec260535d9"
+   "empreinte": "dc3828771a"
   },
   {
    "nom": "p3_trancher.js",
@@ -22,7 +22,7 @@
   },
   {
    "nom": "p5_lecteur.js",
-   "empreinte": "78ad5ba0c8"
+   "empreinte": "b71669a20c"
   },
   {
    "nom": "p6_demarrage.js",
@@ -30,7 +30,7 @@
   },
   {
    "nom": "p7_deposer.js",
-   "empreinte": "ae84245d70"
+   "empreinte": "14feb0b5a7"
   },
   {
    "nom": "p8_alertes.js",

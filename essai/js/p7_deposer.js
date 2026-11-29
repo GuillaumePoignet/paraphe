@@ -14,7 +14,10 @@
 // fenêtre, ou le coller. Pour joindre une note à un rendez-vous : bouton « Joindre » sur
 // le rendez-vous, dans l'agenda (p4).
 
-const TAILLE_MAX = 30 * 1024 * 1024;
+// v8 (26/11/2026, arbitrage de JL : « 1 Go ») : au-delà de 10 Mo, le fichier part par morceaux
+// directement dans le Drive (SOURCE.envoyerGros) ; en dessous, par le script comme avant.
+const TAILLE_MAX = 1024 * 1024 * 1024;
+const SEUIL_DIRECT = 10 * 1024 * 1024;
 const RE_LIEN = /https?:\/\/[^\s<>"]+/g;
 
 function lireBase64(fichier) {
@@ -33,8 +36,10 @@ async function televerserTout(pieces, etape) {
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
     if (p.url) { prets.push({ url: p.url }); continue; }
-    if (etape) etape(i + 1, pieces.length);
-    const r = await SOURCE.televerser(p.fichier.name, p.fichier.type, await lireBase64(p.fichier));
+    if (etape) etape(i + 1, pieces.length, 0);
+    const r = p.fichier.size > SEUIL_DIRECT
+      ? await SOURCE.envoyerGros(p.fichier, (f) => { if (etape) etape(i + 1, pieces.length, f); })
+      : await SOURCE.televerser(p.fichier.name, p.fichier.type, await lireBase64(p.fichier));
     prets.push(r.piece);
   }
   return prets;
@@ -94,7 +99,7 @@ function rendreComposeur() {
   function ajouterFichiers(fl) {
     msg.textContent = '';
     Array.from(fl || []).forEach(f => {
-      if (f.size > TAILLE_MAX) { msg.textContent = f.name + ' : trop lourd (30 Mo au plus). Mets-le dans le Drive et colle son lien.'; return; }
+      if (f.size > TAILLE_MAX) { msg.textContent = f.name + ' : trop lourd (1 Go au plus).'; return; }
       COMPO.pieces.push({ fichier: f });
     });
     rendrePieces();
@@ -111,7 +116,10 @@ function rendreComposeur() {
     envoyer.disabled = true; zone.disabled = true;
     const lib = $('span', envoyer);
     try {
-      const prets = await televerserTout(pieces, (i, n) => { lib.textContent = n > 1 ? 'Fichier ' + i + '/' + n : 'Envoi...'; });
+      const prets = await televerserTout(pieces, (i, n, f) => {
+        const pc = f ? ' ' + Math.round(f * 100) + ' %' : '';
+        lib.textContent = (n > 1 ? 'Fichier ' + i + '/' + n : 'Envoi') + pc;
+      });
       lib.textContent = 'Envoi...';
       const q = { type: caseInfo.checked ? 'info' : 'message', titre, pieces: prets };
       if (mot) q.mot = mot;
@@ -178,10 +186,10 @@ async function joindreAuRdv(id, fichiers) {
   const fl = Array.from(fichiers || []);
   if (!e || !fl.length) return;
   const trop = fl.find(f => f.size > TAILLE_MAX);
-  if (trop) { toast(trop.name + ' : trop lourd (30 Mo au plus).'); return; }
+  if (trop) { toast(trop.name + ' : trop lourd (1 Go au plus).'); return; }
   toast('Envoi vers « ' + e.titre + ' »...');
   try {
-    const prets = await televerserTout(fl.map(f => ({ fichier: f })));
+    const prets = await televerserTout(fl.map(f => ({ fichier: f })), (i, n, f) => { if (f) toast('Envoi vers « ' + e.titre + ' » : ' + Math.round(f * 100) + ' %'); });
     await SOURCE.deposerDoc({ evenement: id, titre: '', pieces: prets });
     await SOURCE.recharger();
     rendreAgenda();
