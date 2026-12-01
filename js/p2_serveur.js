@@ -67,6 +67,11 @@ function appliquerEtat(j) {
       if (!vu.has(id)) S.tranchees.unshift(o.trace);
     }
   });
+  if (S.ordreLocal) {
+    const R = S.ordreLocal.rangs, ecart = S.demandes.some(d => d.id in R && d.rang !== R[d.id]);
+    if (!ecart || Date.now() - S.ordreLocal.t > 120000) S.ordreLocal = null;
+    else S.demandes.forEach(d => { if (d.id in R) d.rang = R[d.id]; });
+  }
   if (!S.agenda.length) S.agenda = j.agenda || [];
   else fusionnerAgenda(j.agenda || [], debut, ajouterJours(debut, 28));
 }
@@ -109,6 +114,8 @@ const SOURCE = {
   async deposer(q) { return appel('deposer', { demande: q }); },
   // v10 : l'équipe corrige une demande tant qu'elle n'est pas tranchée.
   async modifier(id, q) { return appel('modifier', { id, demande: q }); },
+  // v10 (30/11/2026) : l'ordre voulu par l'équipe ; il reste affiché ici jusqu'à ce que le serveur le montre.
+  async ordonner(ids) { poserOrdre(ids); return appel('ordonner', { ids }); },
   async archiver(id, archive) { const r = await appel('archiver', { id, archive }); if (archive) S.archives.add(id); else S.archives.delete(id); return r; },
   async deposerDoc(o) { return appel('deposerDoc', o); },
   async televerser(nom, mime, contenu) { return appel('televerser', { nom, mime, contenu }); },

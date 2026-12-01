@@ -24,10 +24,26 @@ function poleDe(d) { return POLES[d.pole] ? d.pole : 'cabinet'; }
 function deposant(d) { return d.depose_par && d.depose_par !== 'Claude' ? d.depose_par : 'Équipe'; }
 function filtree(d) { return !S.filtrePole || deposant(d) === S.filtrePole; }
 function trierDemandes() {
-  // Infos à part ; arbitrages urgents d'abord, puis par échéance ; infos de la plus récente à la plus ancienne.
+  // Infos à part ; arbitrages dans l'ordre de l'équipe (urgents d'abord) ; infos de la plus récente à la plus ancienne.
   S.demandes.sort((a, b) => (estInfo(a) - estInfo(b))
-    || (estInfo(a) ? new Date(b.depose_le) - new Date(a.depose_le)
-      : (!!b.urgent - !!a.urgent) || new Date(a.echeance) - new Date(b.echeance)));
+    || (estInfo(a) ? new Date(b.depose_le) - new Date(a.depose_le) : ordreEquipe(a, b)));
+}
+// v10 (30/11/2026, 02h00, JL : « il faut que les collab puisse organiser l'ordre des demandes en c'ique and drag » ;
+// choix : « Oui, par groupe ») : urgents toujours en tête ; dans chaque groupe, l'ordre rangé par l'équipe ;
+// une demande pas encore rangée (nouvelle) se place en haut de son groupe, la plus récente d'abord.
+// Sophia voit le même ordre.
+function aRang(d) { return typeof d.rang === 'number'; }
+function ordreEquipe(a, b) {
+  if (!!a.urgent !== !!b.urgent) return a.urgent ? -1 : 1;
+  if (aRang(a) !== aRang(b)) return aRang(a) ? 1 : -1;
+  return (aRang(a) ? a.rang - b.rang : 0) || new Date(b.depose_le) - new Date(a.depose_le);
+}
+// Pose les rangs dans l'ordre donné (toutes les demandes en attente), ici tout de suite.
+function poserOrdre(ids) {
+  const rangs = {};
+  ids.forEach((id, i) => { rangs[id] = i; });
+  S.demandes.forEach(d => { if (d.id in rangs) d.rang = rangs[d.id]; });
+  S.ordreLocal = { rangs, t: Date.now() };
 }
 function arbitrages() { return S.demandes.filter(d => !estInfo(d) && filtree(d)); }
 function infos() { return S.demandes.filter(d => estInfo(d) && filtree(d)); }
@@ -144,6 +160,7 @@ function carteEnvoi(o) {
     // v10 (21h18, JL : « y'a pas mal de vide ») : une ligne de tête (qui, quand, Modifier ou Archiver), le titre, les pièces ;
     // plus de bloc « En attente de Sophia » : la partie « Arbitrages » ne contient que l'attente.
     el('div', { class: 'ligne1' }, [
+      o.rangeable ? el('span', { class: 'poignee', role: 'button', 'aria-label': 'Déplacer', title: 'Déplacer', onpointerdown: ev => saisirCarte(ev) }, [icone('poignee')]) : null,
       el('span', { class: 'etiq' }, [
         o.nouveau ? el('span', { class: 'nouveau-tag' }, 'Nouveau') : null,
         auteur(d),
@@ -200,10 +217,57 @@ function rendreEnvois() {
     return;
   }
   // v10 (JL : « Les urgents doivent etre avant ») : urgents d'abord, puis le plus récent.
-  const L = S.demandes.filter(filtree).sort((a, b) => (!!b.urgent - !!a.urgent) || new Date(b.depose_le) - new Date(a.depose_le));
+  // v10 (30/11, 02h00) : puis dans l'ordre rangé par l'équipe (glisser-déposer).
+  const L = S.demandes.filter(filtree).sort(ordreEquipe);
   if (!L.length) zone.appendChild(el('div', { class: 'vide' }, [el('strong', null, S.filtrePole ? 'Rien pour « ' + S.filtrePole + ' »' : 'Aucun arbitrage en attente')]));
-  ajouterParRubrique(zone, L, d => carteEnvoi({ d, rep: null, quand: d.depose_le }));
+  ajouterParRubrique(zone, L, d => carteEnvoi({ d, rep: null, quand: d.depose_le, rangeable: !!SOURCE.ordonner && L.length > 1 }));
 }
+// v10 (30/11/2026, 02h00, JL : « il faut que les collab puisse organiser l'ordre des demandes en c'ique and drag ») :
+// on saisit une carte par sa poignée (doigt ou souris), elle suit le geste et prend sa place parmi les demandes
+// de son groupe (urgentes ou non) ; au lâcher, le nouvel ordre part au serveur.
+function saisirCarte(ev) {
+  const carte = ev.target.closest('.carte-envoi'), zone = $('#liste');
+  if (!carte || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+  ev.preventDefault();
+  const poignee = ev.currentTarget;
+  try { poignee.setPointerCapture(ev.pointerId); } catch (e) {}
+  const urgent = carte.classList.contains('est-urgent');
+  const voisine = sens => { let x = carte; do { x = sens > 0 ? x.nextElementSibling : x.previousElementSibling; } while (x && !x.classList.contains('carte-envoi')); return x && x.classList.contains('est-urgent') === urgent ? x : null; };
+  const pas = x => x.getBoundingClientRect().height + parseFloat(getComputedStyle(x).marginBottom || 0);
+  const avant = [...zone.querySelectorAll('.carte-envoi')].map(x => x.dataset.id).join(',');
+  let y0 = ev.clientY + window.scrollY, defile = 0;
+  carte.classList.add('saisie');
+  const bouger = e => {
+    if (e.pointerId !== ev.pointerId) return;
+    // Près du bord de l'écran, la page défile pour atteindre les demandes plus haut ou plus bas.
+    defile = e.clientY < 70 ? -12 : e.clientY > innerHeight - 90 ? 12 : 0;
+    if (defile) window.scrollBy(0, defile);
+    let dy = e.clientY + window.scrollY - y0, v;
+    while (dy > 0 && (v = voisine(1)) && dy > pas(v) / 2) { const h = pas(v); v.after(carte); y0 += h; dy -= h; }
+    while (dy < 0 && (v = voisine(-1)) && -dy > pas(v) / 2) { const h = pas(v); v.before(carte); y0 -= h; dy += h; }
+    carte.style.transform = 'translateY(' + dy + 'px)';
+  };
+  const lacher = e => {
+    if (e.pointerId !== ev.pointerId) return;
+    poignee.removeEventListener('pointermove', bouger);
+    poignee.removeEventListener('pointerup', lacher);
+    poignee.removeEventListener('pointercancel', lacher);
+    carte.classList.remove('saisie');
+    carte.style.transform = '';
+    const vus = [...zone.querySelectorAll('.carte-envoi')].map(x => x.dataset.id);
+    if (vus.join(',') === avant) return;
+    // Avec un filtre, seules les demandes visibles changent de place ; les autres gardent les leurs.
+    const tout = S.demandes.slice().sort(ordreEquipe).map(d => d.id), places = new Set(vus);
+    let i = 0;
+    const ids = tout.map(id => places.has(id) ? vus[i++] : id);
+    SOURCE.ordonner(ids).then(() => {}, err => { toast(err.message === 'hors-ligne' ? 'Pas de connexion : ordre non enregistré.' : err.message); S.ordreLocal = null; if (SOURCE.recharger) SOURCE.recharger(); });
+    rendreListe();
+  };
+  poignee.addEventListener('pointermove', bouger);
+  poignee.addEventListener('pointerup', lacher);
+  poignee.addEventListener('pointercancel', lacher);
+}
+
 async function archiverReponse(id, archive) {
   try {
     await SOURCE.archiver(id, archive);
@@ -249,7 +313,9 @@ function ajouterParRubrique(zone, liste, carte) {
   if (U.length) {
     zone.appendChild(el('h2', { class: 'rubrique urgente' }, ['Urgent ', el('span', { class: 'nb' }, String(U.length))]));
     U.forEach(d => zone.appendChild(carte(d)));
-    if (R.length) zone.appendChild(el('h2', { class: 'rubrique' }, ['À traiter ', el('span', { class: 'nb' }, String(R.length))]));
+    // v10 (30/11/2026, 01h59, JL : « Pas à traiter, juste genre une barre pour signifier pas urgent ») :
+    // plus d'intitulé « À traiter », une simple barre sépare les urgents du reste.
+    if (R.length) zone.appendChild(el('hr', { class: 'barre-urgent', 'aria-label': 'Non urgent' }));
   }
   R.forEach(d => zone.appendChild(carte(d)));
 }
