@@ -117,6 +117,8 @@ const SOURCE = {
   // v10 (30/11/2026) : l'ordre voulu par l'équipe ; il reste affiché ici jusqu'à ce que le serveur le montre.
   async ordonner(ids) { poserOrdre(ids); return appel('ordonner', { ids }); },
   async archiver(id, archive) { const r = await appel('archiver', { id, archive }); if (archive) S.archives.add(id); else S.archives.delete(id); return r; },
+  // v11 (01/12/2026, JL : choix « Clé de dépôt Claude ») : créer, couper ou lire l'état de la clé de Claude.
+  async cleClaude(mode) { return appel('cleClaude', { mode }); },
   async deposerDoc(o) { return appel('deposerDoc', o); },
   async televerser(nom, mime, contenu) { return appel('televerser', { nom, mime, contenu }); },
   // v8 (26/11/2026, JL : « Si jamais tu trouves le moyen de pouvoir importer de gros fichiers ») :
