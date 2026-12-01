@@ -106,6 +106,9 @@ const ICONES = {
   lecture: '<path d="M7 4v16l13-8z" fill="currentColor" stroke="none"/>',
   lien: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
   // v9 : « Modifier » (crayon) et « Télécharger ».
+  historique: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  cle: '<circle cx="8" cy="14" r="4"/><path d="m11 11 8-8M16 6l2 2M14 8l2 2"/>',
+  sortie: '<path d="M10 5H5v14h5M14 8l4 4-4 4M18 12H9"/>',
   poignee: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3.2" stroke-linecap="square"/>',
   crayon: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   telecharger: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
