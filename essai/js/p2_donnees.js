@@ -130,6 +130,7 @@ const SOURCE = {
     q.pieces = (q.pieces || []).map(p => p.url ? pieceExemple(p.url) : p);
     S.demandes.push(q); return { ok: true, id: q.id };
   },
+  async ordonner(ids) { poserOrdre(ids); S.ordreLocal = null; return { ok: true }; },
   async archiver(id, archive) { if (archive) S.archives.add(id); else S.archives.delete(id); return { ok: true }; },
   async modifier(id, q) {
     const d = S.demandes.find(x => x.id === id);

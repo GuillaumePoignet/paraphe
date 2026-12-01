@@ -38,6 +38,7 @@ const S = {
   // v10 (22h06) : décisions prises sur ce téléphone, pas encore vues dans un état du serveur : id → { trace, annule, t }.
   local: new Map(),
   archives: new Set(),
+  ordreLocal: null,   // v10 : ordre posé par l'équipe, en attendant que le serveur le montre
   // v7 (25/11/2026, JL : « Il peut remonter que jusqu'à la veille du jour, pas avant », puis « Juste
   // aujourd'hui, pas la veille ») : l'agenda commence à aujourd'hui.
   agPlage: { de: 0, a: 27 },
@@ -104,6 +105,7 @@ const ICONES = {
   lecture: '<path d="M7 4v16l13-8z" fill="currentColor" stroke="none"/>',
   lien: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
   // v9 : « Modifier » (crayon) et « Télécharger ».
+  poignee: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3.2" stroke-linecap="square"/>',
   crayon: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   telecharger: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   liste: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',

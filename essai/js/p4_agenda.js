@@ -60,14 +60,15 @@ function colonneJour(k) {
   const t = maintenant();
   evts.forEach(e => {
     if (e.journee) {
-      col.appendChild(el('div', { class: 'journee', style: e.couleur ? { '--ev': e.couleur } : null }, [e.titre, ' ', el('small', null, 'toute la journée' + (e.lieu ? ', ' + e.lieu : ''))]));
+      col.appendChild(el('div', { class: 'journee' + teinte(e), style: e.couleur ? { '--ev': e.couleur } : null }, [e.titre, ' ', el('small', null, 'toute la journée' + (e.lieu ? ', ' + e.lieu : ''))]));
       return;
     }
     const encours = new Date(e.debut) <= t && t < new Date(e.fin);
     const passe = new Date(e.fin) <= t;
-    // v7 (25/11/2026, JL : « mettre les mêmes couleurs que ce qu'il y a sur l'agenda du cabinet », « sur le
-    // côté un petit peu assez discret ») : un filet de la couleur du rendez-vous à gauche du bloc.
-    col.appendChild(el('div', { class: 'evt' + (encours ? ' encours' : '') + (passe ? ' passe' : ''), 'data-id': e.id, style: e.couleur ? { '--ev': e.couleur } : null }, [
+    // v7 (25/11/2026, JL : « mettre les mêmes couleurs que ce qu'il y a sur l'agenda du cabinet ») ;
+    // v10 (30/11/2026, JL : « On peut faire un test de l'agenda en couleur » ; choix : « Couleur pleine ») :
+    // le bloc entier prend la couleur du rendez-vous, texte blanc (texte foncé sur une couleur claire).
+    col.appendChild(el('div', { class: 'evt' + teinte(e) + (encours ? ' encours' : '') + (passe ? ' passe' : ''), 'data-id': e.id, style: e.couleur ? { '--ev': e.couleur } : null }, [
       el('div', { class: 'h' }, [heure(e.debut), el('small', null, heure(e.fin))]),
       el('div', { class: 'c' }, [
         encours ? el('div', { class: 'drapeau' }, 'En ce moment') : null,
@@ -80,6 +81,14 @@ function colonneJour(k) {
     ]));
   });
   return col;
+}
+
+// v10 (30/11/2026) : « plein » si le rendez-vous a une couleur ; « clair » si cette couleur est claire (texte foncé).
+function teinte(e) {
+  const m = /^#([0-9a-f]{6})$/i.exec(e.couleur || '');
+  if (!m) return '';
+  const n = parseInt(m[1], 16), lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return ' plein' + (lum > 0.66 ? ' clair' : '');
 }
 
 function largeurJour() {

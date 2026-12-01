@@ -109,7 +109,7 @@ async function demarrer() {
   // Remise à jour quand l'appli revient au premier plan, et toutes les deux minutes.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S.moi) SOURCE.recharger(); });
   // v10 (22h06, JL : « il faut pas que y'au un temps d'actualisation ») : remise à jour toutes les 30 secondes (au lieu de 2 minutes).
-  setInterval(() => { if (!document.hidden && S.moi && $('#feuille').hidden) SOURCE.recharger(); }, 30000);
+  setInterval(() => { if (!document.hidden && S.moi && $('#feuille').hidden && !document.querySelector('.carte-envoi.saisie')) SOURCE.recharger(); }, 30000);
   // Les heures de l'agenda se remettent à jour chaque minute.
   setInterval(() => { if (S.moi && !S.ouverte) rendreAgenda(); }, 60000);
 }
@@ -121,21 +121,26 @@ function eclairerEnvoi(id) {
   setTimeout(() => c.classList.remove('eclaire'), 2400);
 }
 // Lien direct depuis une alerte : ...#d=<id> ouvre la demande.
+// v10 (30/11/2026, JL : « Quàd j'actualise l'appli ca va sur historique pas normal il faut rester sur arbitrage ») :
+// le lien d'une alerte restait dans l'adresse ; à chaque actualisation, une demande déjà tranchée rouvrait l'historique.
+// Le lien est désormais lu une seule fois puis retiré de l'adresse, et une demande déjà tranchée laisse sur « Arbitrages ».
 function ouvrirDepuisLien() {
   const m = location.hash.match(/d=([\w-]+)/);
   if (!m || !S.moi) return;
+  try { const reste = location.hash.replace(/&?d=[\w-]+/, '').replace(/^#&/, '#'); history.replaceState(history.state, '', location.pathname + location.search + (reste === '#' ? '' : reste)); } catch (e) {}
   // v6 : côté équipe, l'alerte d'une réponse amène sur l'envoi, qui porte la réponse.
   if (!estDeputee()) {
-    // v10 : une réponse s'affiche dans « Arbitrés » (ou l'historique si elle est archivée), un envoi dans « Arbitrages ».
+    // v10 : une réponse s'affiche dans « Arbitrés », un envoi dans « Arbitrages » ; une réponse archivée ne déplace rien.
     choisirOnglet('trancher');
     const t = S.tranchees.find(x => x.demande.id === m[1]);
-    if (t && S.archives.has(m[1])) { ouvrirHisto(); return; }
+    if (t && S.archives.has(m[1])) return;
     const v = t ? 'arbitres' : 'attente';
     if (S.vueEquipe !== v) choisirVueEquipe(v);
     eclairerEnvoi(m[1]);
     return;
   }
-  if (S.demandes.some(x => x.id === m[1])) { choisirOnglet('trancher'); ouvrirArbitrage(m[1]); }   // v5 : la pièce s'ouvre directement
-  else if (S.tranchees.some(x => x.demande.id === m[1])) ouvrirHisto();
+  choisirOnglet('trancher');
+  if (S.demandes.some(x => x.id === m[1])) ouvrirArbitrage(m[1]);   // v5 : la pièce s'ouvre directement
+  else if (S.tranchees.some(x => x.demande.id === m[1])) toast('Déjà arbitré.');
 }
 
