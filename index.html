@@ -456,12 +456,14 @@ body.equipe .vu-rapide{display:none}
 /* Ordinateur : deux colonnes côte à côte */
 @media (min-width:960px){
   .onglets{display:none}
-  body.onglet-trancher #vue-agenda,body.onglet-agenda #vue-trancher{display:block}
+  /* v13 (01/12/2026, JL : « une petite colonne menu, puis l'autre en grand ») : menu fixe à gauche, une seule vue à droite. */
+  .cote{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;width:232px;background:var(--carte);border-right:1px solid var(--ligne);padding:18px 0 14px;overflow-y:auto;z-index:5}
+  #app{padding-left:232px}
+  #vue-trancher .segments,#vue-trancher #filtres,#btn-histo,#vue-trancher .menu-zone,#vue-trancher #compte{display:none!important}
+  #vue-trancher{max-width:940px;margin:0 auto;width:100%}
   /* v6 (JL : « que ça puisse prendre bien l'écran pile ») : toute la largeur et toute la
      hauteur ; l'agenda montre autant de jours que la place le permet (--n, calculé par p4). */
-  .colonnes{display:grid;grid-template-columns:minmax(380px,31%) minmax(0,1fr);gap:24px;max-width:none;padding:8px 22px 24px}
-  /* v7 (JL : « côté équipe, il faut que envoi soit [...] plus grand [...] L'agenda prend trop de place par rapport à envoi ») */
-  body.equipe .colonnes{grid-template-columns:minmax(520px,56%) minmax(0,1fr)}
+  .colonnes{display:block;max-width:none;padding:8px 28px 24px}
   #vue-agenda{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;padding-bottom:20px}
   .bande{cursor:grab}
   .bande.tiree{cursor:grabbing;user-select:none}
@@ -480,12 +482,29 @@ body.equipe .vu-rapide{display:none}
   .feuille{bottom:24px;border-radius:0}
   .fab{bottom:28px;right:28px}
 }
+/* v13 : menu de gauche (ordinateur seulement) */
+@media (max-width:959px){.cote{display:none}}
+.c-titre{font-size:19px;font-weight:700;padding:0 20px 14px;letter-spacing:-.01em}
+.c-groupe{display:flex;flex-direction:column;padding:4px 0}
+.c-groupe+.c-groupe{border-top:1px solid var(--ligne);margin-top:6px;padding-top:10px}
+.c-sec{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--doux);padding:2px 20px 6px}
+.c-item{display:flex;align-items:center;gap:10px;width:100%;padding:9px 20px;font-size:15.5px;font-weight:600;color:var(--encre);text-align:left;border-left:3px solid transparent}
+.c-item svg{width:19px;height:19px;color:var(--doux);flex:none}
+.c-item:hover{background:var(--fond)}
+.c-item.actif{background:var(--accent-pale);border-left-color:var(--accent);color:var(--accent)}
+.c-item.actif svg{color:var(--accent)}
+.c-item .nb{margin-left:auto;font-weight:400;color:var(--doux);font-size:14px}
+.c-item .point-nouveau{margin-left:6px}
+.c-item i{width:9px;height:9px;background:var(--c);flex:none}
+.c-groupe.c-bas{margin-top:auto}
 </style>
 </head>
 <body class="onglet-trancher">
 <div id="connexion" class="connexion" hidden></div>
 <div id="app">
   <div class="hors-ligne" id="hors-ligne" hidden>Hors ligne : dernière version enregistrée.</div>
+  <!-- v13 (01/12/2026, JL : « est ce qu'on ferait pas aussi onglet sur l'ordinateur genre à gauche on met le menu » ; choix : « une petite colonne menu, puis l'autre en grand ») -->
+  <aside class="cote" id="cote" aria-label="Menu"></aside>
   <main class="colonnes">
     <section class="vue" id="vue-trancher">
       <!-- v4 (24/11/2026, JL : « "Arbitrage" plutot que "a trancher" ») : en-tête réduit au titre, à la cloche et à l'historique. -->
