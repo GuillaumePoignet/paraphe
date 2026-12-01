@@ -36,6 +36,7 @@ function toutRendre() {
   // v10 (29/11/2026, JL : « Renomer histoirque ») ; la déconnexion passe dans le menu ⋮.
   $('#btn-histo').textContent = 'Historique';
   $('#btn-deco').hidden = SOURCE.mode !== 'serveur';
+  $('#btn-cle').hidden = estDeputee() || !SOURCE.cleClaude;   // v11 : clé de dépôt de Claude, côté équipe
   $('#btn-histo').hidden = false;   // v10 : l'équipe a aussi son historique (réponses archivées)
   $('#titre-txt').textContent = 'Arbitrages';
   $('#hors-ligne').hidden = !S.horsLigne;
@@ -99,6 +100,7 @@ async function demarrer() {
   $('#btn-menu').append(icone('menu'));
   $('#btn-menu').addEventListener('click', (e) => { e.stopPropagation(); $('#menu').hidden ? ouvrirMenu() : fermerMenu(); });
   $('#btn-deco').addEventListener('click', () => { fermerMenu(); SOURCE.deconnexion(); });
+  $('#btn-cle').addEventListener('click', () => { fermerMenu(); ouvrirCleClaude(); });
   document.addEventListener('click', (e) => { if (!$('#menu').hidden && !e.target.closest('.menu-zone')) fermerMenu(); });
   $('#voile').addEventListener('click', () => depiler());
   $('#voile-ecran').addEventListener('click', () => depiler(PILE.length));

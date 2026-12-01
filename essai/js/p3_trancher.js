@@ -21,7 +21,8 @@ function estInfo(d) { return d.type === 'info'; }
 function poleDe(d) { return POLES[d.pole] ? d.pole : 'cabinet'; }
 // v10 (29/11/2026, JL : « mettre guillaume julien antho en focntion des comptes ») : le filtre se fait par
 // compte (la personne qui a déposé), et non plus par pôle ; la couleur reste celle de son pôle.
-function deposant(d) { return d.depose_par && d.depose_par !== 'Claude' ? d.depose_par : 'Équipe'; }
+// v11 (01/12/2026) : ce que Claude dépose avec sa clé porte « Claude ».
+function deposant(d) { return d.depose_par || 'Équipe'; }
 function filtree(d) { return !S.filtrePole || deposant(d) === S.filtrePole; }
 function trierDemandes() {
   // Infos à part ; arbitrages dans l'ordre de l'équipe (urgents d'abord) ; infos de la plus récente à la plus ancienne.
@@ -82,8 +83,8 @@ function auteur(d) {
 }
 function etiquettes(d) {
   const t = TYPES[d.type] || TYPES.note;
-  const genre = d.type === 'message' ? null : el('span', { class: 'type' }, [icone(estInfo(d) ? 'info' : d.type), t.lib]);
-  const ech = sansEcheance(d) ? null : el('span', { class: 'echeance' + (estUrgent(d.echeance) ? ' urgent' : '') }, echeanceTexte(d.echeance));
+  const genre = d.type === 'message' || estFicheD(d) ? null : el('span', { class: 'type' }, [icone(estInfo(d) ? 'info' : d.type), t.lib]);
+  const ech = sansEcheance(d) || estFicheD(d) ? null : el('span', { class: 'echeance' + (estUrgent(d.echeance) ? ' urgent' : '') }, echeanceTexte(d.echeance));
   return el('div', { class: 'ligne1' }, [el('span', { class: 'etiq' }, [auteur(d), genre]), ech]);
 }
 
@@ -93,6 +94,39 @@ function ligneCreneau(d) {
   return el('p', { class: 'creneau' + (conflit ? ' conflit' : '') }, [icone('rdv'),
     el('span', null, majuscule(nomJour(c.debut)) + ', ' + heure(c.debut) + ' - ' + heure(c.fin) + (c.lieu ? ', ' + c.lieu : '')
       + (conflit ? ' - déjà pris' : ' - libre'))]);
+}
+
+// v11 (01/12/2026, JL : « est ce que tu pense qu'on pourrait faire quelque chose comme ca aussi pour certains type
+// d'arbitrage d'agenda pas dans le design mais dans ce qu'on met comme info » ; choix : « Oui, fiche seule » ;
+// « Oui, comme la maquette » ; « Objet seulement » obligatoire) : invitation ou rendez-vous présenté comme une fiche
+// du document « Arbitrages » (type, interlocuteur, date, lieu, commentaire). Pas de rapprochement avec l'agenda.
+function estFicheD(d) { return !!d.fiche && (d.type === 'invitation' || d.type === 'rdv'); }
+function ficheTag(d) { return el('div', { class: 'f-tag' }, d.type === 'rdv' ? 'RDV' : 'Invitation'); }
+function dateFiche(f, longue) {
+  if (!f || !f.debut) return 'À convenir';
+  const d = new Date(f.debut);
+  const jour = majuscule(dateLongue(d)) + (longue ? ' ' + d.getFullYear() : '');
+  if (f.journee) return jour;
+  if (!f.fin) return jour + ', ' + heure(d);
+  return jour + (longue ? ', de ' + heure(d) + ' à ' + heure(f.fin) : ', ' + heure(d) + ' - ' + heure(f.fin));
+}
+function lignesFiche(d) {
+  const f = d.fiche || {};
+  return el('dl', { class: 'f-lignes' }, [
+    el('dt', null, 'Interlocuteur'), el('dd', null, f.interlocuteur || 'Non précisé'),
+    el('dt', null, 'Date'), el('dd', null, dateFiche(f)),
+    el('dt', null, 'Lieu'), el('dd', null, f.lieu || 'Non précisé'),
+  ]);
+}
+function tableauFiche(d) {
+  const f = d.fiche || {};
+  const r = (k, v) => el('div', { class: 'r' }, [el('b', null, k), el('span', null, v)]);
+  return el('div', { class: 'f-fiche' }, [
+    r('Interlocuteur', f.interlocuteur || 'Non précisé'),
+    r('Date', dateFiche(f, true)),
+    r('Lieu', f.lieu || 'Non précisé'),
+    r('Commentaire', d.mot || ''),
+  ]);
 }
 
 function cartePieces(d) {
@@ -116,9 +150,11 @@ function carteDemande(d) {
   return el('div', { class: 'carte' + (d.urgent ? ' est-urgent' : ''), style: { '--c': p.c }, 'data-id': d.id }, [
     el('button', { class: 'corps-carte', onclick: () => ouvrirArbitrage(d.id) }, [
       etiquettes(d),
+      estFicheD(d) ? ficheTag(d) : null,
       el('h3', null, d.titre),
+      estFicheD(d) ? lignesFiche(d) : null,
       d.mot ? el('p', { class: 'bref' }, d.mot) : null,
-      ligneCreneau(d),
+      estFicheD(d) ? null : ligneCreneau(d),
       cartePieces(d),
     ]),
     // Sans pièce jointe : la réponse se donne sur la carte même.
@@ -160,7 +196,7 @@ function carteEnvoi(o) {
     // v10 (21h18, JL : « y'a pas mal de vide ») : une ligne de tête (qui, quand, Modifier ou Archiver), le titre, les pièces ;
     // plus de bloc « En attente de Sophia » : la partie « Arbitrages » ne contient que l'attente.
     el('div', { class: 'ligne1' }, [
-      o.rangeable ? el('span', { class: 'poignee', role: 'button', 'aria-label': 'Déplacer', title: 'Déplacer', onpointerdown: ev => saisirCarte(ev) }, [icone('poignee')]) : null,
+      o.rangeable ? el('span', { class: 'b-glisser', role: 'button', 'aria-label': 'Déplacer', title: 'Déplacer', onpointerdown: ev => saisirCarte(ev) }, [icone('poignee')]) : null,
       el('span', { class: 'etiq' }, [
         o.nouveau ? el('span', { class: 'nouveau-tag' }, 'Nouveau') : null,
         auteur(d),
@@ -169,7 +205,9 @@ function carteEnvoi(o) {
       !o.rep && SOURCE.modifier ? el('button', { class: 'b-modif-envoi', onclick: () => modifierEnvoi(d) }, [icone('crayon'), 'Modifier']) : null,
       o.rep && SOURCE.archiver ? el('button', { class: 'b-modif-envoi b-archiver', onclick: () => archiverReponse(d.id, !S.archives.has(d.id)) }, S.archives.has(d.id) ? 'Remettre dans « Arbitrés »' : 'Archiver') : null,
     ]),
+    estFicheD(d) ? ficheTag(d) : null,
     el('h3', null, d.titre),
+    estFicheD(d) ? lignesFiche(d) : null,
     d.mot ? el('p', { class: 'bref' }, d.mot) : null,
     pieces.length ? el('div', { class: 'docs' }, pieces.map(x =>
       el('button', { onclick: () => ouvrirPiece(x, pieces) }, [icone(iconePiece(x)), el('span', null, x.nom || x.titre || 'Document')]))) : null,
@@ -326,7 +364,8 @@ function ajouterParRubrique(zone, liste, carte) {
 function ouvrirArbitrage(id) {
   const d = S.demandes.find(x => x.id === id);
   if (!d) return;
-  if ((d.pieces || []).length) ouvrirLecteur({ pieces: d.pieces, demande: d });
+  // v11 : une fiche s'ouvre sur la fiche, ses pièces dessous.
+  if ((d.pieces || []).length && !estFicheD(d)) ouvrirLecteur({ pieces: d.pieces, demande: d });
   else ouvrirFiche(id);
 }
 
@@ -373,11 +412,13 @@ function rendreFiche(d) {
   ]);
   const corps = el('div', { class: 'corps' });
   corps.appendChild(etiquettes(d));
+  if (estFicheD(d)) corps.appendChild(ficheTag(d));
   corps.appendChild(el('h1', null, d.titre));
+  if (estFicheD(d)) corps.appendChild(tableauFiche(d));
   const pieces = d.pieces || [];
   if (pieces.length) corps.appendChild(el('div', { class: 'pieces' }, pieces.map((p, i) => cartePiece(p, () => ouvrirLecteur({ pieces, index: i, demande: d })))));
-  if (d.mot) corps.appendChild(el('p', { class: 'mot' }, d.mot));
-  if (d.creneau) {
+  if (d.mot && !estFicheD(d)) corps.appendChild(el('p', { class: 'mot' }, d.mot));
+  if (d.creneau && !estFicheD(d)) {
     const c = d.creneau;
     const conflit = conflitAgenda(c.debut, c.fin);
     corps.appendChild(encadre('Quand et où', [

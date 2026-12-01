@@ -145,6 +145,8 @@ const TYPES = {
   // v6 (25/11/2026, JL : « Il faut que ce soit super simple [...] comme envoyer un message
   // Telegram ») : un dépôt n'a plus de type ni d'échéance ; c'est un message.
   message: { lib: 'Message', c: 'var(--doux)' },
+  // v11 (01/12/2026) : fiche d'invitation, comme dans le document « Arbitrages ».
+  invitation: { lib: 'Invitation', c: 'var(--media)' },
 };
 // Sans échéance : l'heure du dépôt tient lieu de repère.
 function sansEcheance(d) { return d.type === 'info' || d.type === 'message'; }

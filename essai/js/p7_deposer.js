@@ -78,6 +78,69 @@ function rendreComposeur() {
   const choixFichier = el('input', { type: 'file', multiple: true, hidden: true, onchange: (e) => { ajouterFichiers(e.target.files); e.target.value = ''; } });
   const envoyer = el('button', { class: 'm-envoyer', type: 'button', 'aria-label': 'Envoyer' }, [icone('envoyer'), el('span', null, 'Envoyer')]);
 
+  // v11 (01/12/2026, JL : « est ce que tu pense qu'on pourrait faire quelque chose comme ca aussi pour certains type
+  // d'arbitrage d'agenda » ; choix : « Oui, comme la maquette », « Objet seulement » obligatoire) : Message, Invitation
+  // ou RDV ; une invitation ou un RDV se remplit comme une fiche du document « Arbitrages ».
+  const champ = (attrs) => el('input', Object.assign({ type: 'text', autocomplete: 'off' }, attrs));
+  const fObjet = champ({ id: 'f-objet', 'aria-label': 'Objet' });
+  const fQui = champ({ id: 'f-qui', 'aria-label': 'Interlocuteur' });
+  const fDate = el('input', { type: 'date', id: 'f-date', 'aria-label': 'Date' });
+  const fDe = el('input', { type: 'time', id: 'f-de', 'aria-label': 'Heure de début' });
+  const fA = el('input', { type: 'time', id: 'f-a', 'aria-label': 'Heure de fin' });
+  const fConvenir = el('input', { type: 'checkbox', id: 'f-convenir' });
+  const fLieu = champ({ id: 'f-lieu', 'aria-label': 'Lieu' });
+  const fCom = el('textarea', { id: 'f-com', rows: '3', 'aria-label': 'Commentaire' });
+  const dateActive = () => { [fDate, fDe, fA].forEach(x => { x.disabled = fConvenir.checked; }); };
+  fConvenir.addEventListener('change', () => { if (fConvenir.checked) fDate.value = fDe.value = fA.value = ''; dateActive(); });
+  const form = el('div', { class: 'f-form', hidden: true }, [
+    el('label', { for: 'f-objet' }, 'Objet'), fObjet,
+    el('label', { for: 'f-qui' }, 'Interlocuteur'), fQui,
+    el('label', { for: 'f-date' }, 'Date'), fDate,
+    el('span'), el('div', { class: 'f-heures' }, [el('span', null, 'de'), fDe, el('span', null, 'à'), fA]),
+    el('span'), el('label', { class: 'f-convenir' }, [fConvenir, 'À convenir']),
+    el('label', { for: 'f-lieu' }, 'Lieu'), fLieu,
+    el('label', { for: 'f-com' }, 'Commentaire'), fCom,
+  ]);
+  const segs = [['message', 'Message'], ['invitation', 'Invitation'], ['rdv', 'RDV']].map(([v, lib]) =>
+    el('button', { type: 'button', 'data-mode': v, onclick: () => choisirMode(v) }, lib));
+  const seg = el('div', { class: 'f-seg', role: 'group', 'aria-label': 'Sorte d\'envoi' }, segs);
+  function choisirMode(v) {
+    COMPO.mode = v;
+    const fiche = v !== 'message';
+    segs.forEach(b => { b.classList.toggle('actif', b.dataset.mode === v); b.setAttribute('aria-pressed', String(b.dataset.mode === v)); });
+    form.hidden = !fiche; zone.hidden = fiche; caseInfo.closest('.m-case').hidden = fiche;
+    if (fiche) caseInfo.checked = false;
+    if (fiche && !fObjet.value && zone.value.trim()) fObjet.value = zone.value.trim().split('\n')[0];
+    (fiche ? fObjet : zone).focus();
+  }
+  function viderFiche() { [fObjet, fQui, fDate, fDe, fA, fLieu, fCom].forEach(x => { x.value = ''; }); fConvenir.checked = false; dateActive(); }
+  // Date et heures saisies (heure de Paris du téléphone) ; rien = « À convenir » ; date sans heure = toute la journée.
+  function lireFiche() {
+    const f = { interlocuteur: fQui.value.trim(), lieu: fLieu.value.trim() };
+    if (!fConvenir.checked && fDate.value) {
+      if (!fDe.value) { f.debut = new Date(fDate.value + 'T00:00').toISOString(); f.journee = true; }
+      else {
+        f.debut = new Date(fDate.value + 'T' + fDe.value).toISOString();
+        if (fA.value && fA.value > fDe.value) f.fin = new Date(fDate.value + 'T' + fA.value).toISOString();
+      }
+    }
+    return f;
+  }
+  const deuxChiffres = n => String(n).padStart(2, '0');
+  function remplirFiche(d) {
+    const f = d.fiche || {};
+    fObjet.value = d.titre || ''; fQui.value = f.interlocuteur || ''; fLieu.value = f.lieu || ''; fCom.value = d.mot || '';
+    fConvenir.checked = !f.debut;
+    if (f.debut) {
+      const a = new Date(f.debut);
+      fDate.value = a.getFullYear() + '-' + deuxChiffres(a.getMonth() + 1) + '-' + deuxChiffres(a.getDate());
+      fDe.value = f.journee ? '' : deuxChiffres(a.getHours()) + ':' + deuxChiffres(a.getMinutes());
+      const b = f.fin ? new Date(f.fin) : null;
+      fA.value = b ? deuxChiffres(b.getHours()) + ':' + deuxChiffres(b.getMinutes()) : '';
+    } else { fDate.value = fDe.value = fA.value = ''; }
+    dateActive();
+  }
+
   const ajuster = () => { zone.style.height = 'auto'; zone.style.height = Math.min(zone.scrollHeight, 220) + 'px'; };
   zone.addEventListener('input', ajuster);
   zone.addEventListener('keydown', (e) => {
@@ -111,9 +174,16 @@ function rendreComposeur() {
 
   async function partir() {
     msg.textContent = '';
-    const texte = zone.value;
-    const { titre, mot, liens } = decouperMessage(texte, COMPO.pieces);
-    if (!titre) { msg.textContent = 'Message ou fichier requis.'; zone.focus(); return; }
+    const fiche = COMPO.mode && COMPO.mode !== 'message';
+    let titre, mot, liens;
+    if (fiche) {
+      titre = fObjet.value.trim().slice(0, 300); mot = fCom.value.trim();
+      liens = (mot.match(RE_LIEN) || []);
+      if (!titre) { msg.textContent = 'Objet requis.'; fObjet.focus(); return; }
+    } else {
+      ({ titre, mot, liens } = decouperMessage(zone.value, COMPO.pieces));
+      if (!titre) { msg.textContent = 'Message ou fichier requis.'; zone.focus(); return; }
+    }
     const pieces = COMPO.pieces.concat(liens.map(u => ({ url: u })));
     envoyer.disabled = true; zone.disabled = true;
     const lib = $('span', envoyer);
@@ -123,13 +193,15 @@ function rendreComposeur() {
         lib.textContent = (n > 1 ? 'Fichier ' + i + '/' + n : 'Envoi') + pc;
       });
       lib.textContent = 'Envoi...';
-      const q = { type: caseInfo.checked ? 'info' : 'message', titre, pieces: prets };
+      const q = { type: fiche ? COMPO.mode : caseInfo.checked ? 'info' : 'message', titre, pieces: prets };
+      if (fiche) q.fiche = lireFiche();
       if (mot) q.mot = mot;
       if (caseUrgent.checked) q.urgent = true;
       const modif = COMPO.edition;
       if (modif) await SOURCE.modifier(modif.id, q); else await SOURCE.deposer(q);
       zone.value = ''; ajuster(); COMPO.pieces = []; rendrePieces();
       caseInfo.checked = false; caseUrgent.checked = false;
+      viderFiche(); choisirMode('message'); zone.blur();
       finirEdition();
       await SOURCE.recharger();
       toast(modif ? 'Modification enregistrée.' : q.type === 'info' ? 'Envoyé pour info.' : 'Envoyé.');
@@ -149,21 +221,23 @@ function rendreComposeur() {
   }
   COMPO.editer = (d) => {
     COMPO.edition = { id: d.id };
-    zone.value = d.titre + (d.mot ? '\n' + d.mot : '');
+    if (estFicheD(d)) { choisirMode(d.type); remplirFiche(d); zone.value = ''; }
+    else { choisirMode('message'); viderFiche(); }
+    if (!estFicheD(d)) zone.value = d.titre + (d.mot ? '\n' + d.mot : '');
     COMPO.pieces = (d.pieces || []).map(p => ({ existante: p }));
     caseInfo.checked = estInfo(d); caseUrgent.checked = !!d.urgent && !estInfo(d);
     msg.textContent = '';
     rendrePieces(); ajuster();
     bandeau.hidden = false; bandeau.innerHTML = '';
     bandeau.append(el('span', null, 'Modification : « ' + d.titre + ' »'),
-      el('button', { type: 'button', onclick: () => { zone.value = ''; COMPO.pieces = []; rendrePieces(); ajuster(); caseInfo.checked = caseUrgent.checked = false; finirEdition(); } }, 'Annuler'));
+      el('button', { type: 'button', onclick: () => { zone.value = ''; COMPO.pieces = []; rendrePieces(); ajuster(); caseInfo.checked = caseUrgent.checked = false; viderFiche(); choisirMode('message'); finirEdition(); } }, 'Annuler'));
     $('span', envoyer).textContent = 'Enregistrer';
     z.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    zone.focus();
+    (estFicheD(d) ? fObjet : zone).focus();
   };
 
   z = el('div', { id: 'composeur', class: 'composeur' }, [
-    bandeau, zone, liste,
+    bandeau, seg, zone, form, liste,
     el('div', { class: 'm-bas' }, [
       el('button', { class: 'm-trombone', type: 'button', 'aria-label': 'Joindre un fichier', title: 'Joindre un fichier', onclick: () => choixFichier.click() }, icone('trombone')),
       el('label', { class: 'm-case' }, [caseInfo, el('span', null, 'Info')]),
@@ -173,6 +247,8 @@ function rendreComposeur() {
     msg, choixFichier,
   ]);
   $('#vue-trancher').insertBefore(z, $('#filtres'));
+  COMPO.mode = 'message';
+  segs[0].classList.add('actif'); segs[0].setAttribute('aria-pressed', 'true');
   preparerGlisser();
 }
 
@@ -263,4 +339,54 @@ function choisirPourRdv(id) {
   f.hidden = false; $('#voile').hidden = false;
   empiler(() => { f.hidden = true; $('#voile').hidden = true; });
   setTimeout(() => lien.focus(), 50);
+}
+
+// v11 (01/12/2026, JL : « le but c'est que tu le fasses » ; choix : « Clé de dépôt Claude ») : l'équipe crée la clé
+// de Claude, la voit une seule fois pour la ranger dans le Projet, et peut la couper à tout moment.
+async function ouvrirCleClaude() {
+  const f = $('#feuille');
+  const ouvrir = () => {
+    f.hidden = false; $('#voile').hidden = false;
+    empiler(() => { f.hidden = true; $('#voile').hidden = true; });
+  };
+  const rendre = (etat, cle) => {
+    f.innerHTML = '';
+    const msg = el('p', { class: 'c-msg', role: 'alert' });
+    const quand = etat.le ? new Date(etat.le).toLocaleDateString('fr-FR') : '';
+    const enTete = [el('div', { class: 'poignee' }), el('h3', null, 'Clé de dépôt Claude'),
+      el('p', { class: 'cle-etat' }, etat.active ? 'Clé active, créée le ' + quand + (etat.par ? ' par ' + etat.par : '') + '.' : 'Aucune clé active.'),
+      el('p', { class: 'cle-etat' }, 'Avec cette clé, Claude dépose des messages et des fiches, et corrige les siens tant que Sophia n\'a pas répondu. Rien d\'autre.')];
+    const action = async (mode, bouton) => {
+      bouton.disabled = true; msg.textContent = '';
+      try {
+        const r = await SOURCE.cleClaude(mode);
+        if (!r.ok) throw new Error(r.erreur || 'Erreur.');
+        rendre(r, r.cle);
+      } catch (err) { msg.textContent = err.message === 'hors-ligne' ? 'Pas de connexion.' : err.message; bouton.disabled = false; }
+    };
+    const blocs = [];
+    if (cle) {
+      const champ = el('input', { readonly: true, value: cle, 'aria-label': 'Clé de dépôt Claude' });
+      blocs.push(el('div', { class: 'cle-valeur' }, [champ, el('button', { type: 'button', onclick: async () => {
+        try { await navigator.clipboard.writeText(cle); toast('Clé copiée.'); } catch (e) { champ.select(); }
+      } }, 'Copier')]), el('p', { class: 'cle-etat' }, 'Montrée une seule fois. À ranger dans le Projet de Claude.'));
+    }
+    const creer = el('button', { class: 'envoyer', type: 'button', style: { background: 'var(--accent)' } }, etat.active ? 'Remplacer la clé' : 'Créer une clé');
+    creer.addEventListener('click', () => action('creer', creer));
+    blocs.push(creer);
+    if (etat.active) {
+      const couper = el('button', { class: 'b-couper', type: 'button' }, 'Couper la clé');
+      couper.addEventListener('click', () => {
+        if (couper.dataset.sur) return action('couper', couper);
+        couper.dataset.sur = '1'; couper.textContent = 'Confirmer : couper la clé';
+      });
+      blocs.push(couper);
+    }
+    f.append(...enTete, ...blocs, msg);
+  };
+  try {
+    const etat = await SOURCE.cleClaude('etat');
+    rendre(etat.ok ? etat : { active: false });
+  } catch (err) { toast(err.message === 'hors-ligne' ? 'Pas de connexion.' : err.message); return; }
+  ouvrir();
 }

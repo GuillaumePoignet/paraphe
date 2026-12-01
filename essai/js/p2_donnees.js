@@ -77,6 +77,14 @@ function donneesExemple() {
       titre: 'Invitation dans la matinale de Radio Exemple',
       creneau: { debut: aJour(1, 9, 15), fin: aJour(1, 9, 30), lieu: 'Studio, 11e' },
       mot: 'Radio locale, émission matinale. Audience à vérifier.' },
+    // v11 (01/12/2026) : fiches Invitation et RDV, comme dans le document « Arbitrages » (l'une déposée par Claude).
+    { id: 'q9', type: 'invitation', pole: 'cabinet', depose_par: 'Claude', depose_le: ilYa(10), echeance: ilYa(10),
+      titre: "Réception d'une ambassade (exemple) pour l'anniversaire de relations diplomatiques",
+      fiche: { interlocuteur: 'Ambassadrice (exemple)', debut: aJour(16, 17, 0), fin: aJour(16, 19, 30), lieu: "Résidence de l'ambassade, 16e" },
+      mot: "Table ronde sur la relation bilatérale ; présentation d'un timbre commémoratif." },
+    { id: 'q10', type: 'rdv', pole: 'cabinet', depose_par: 'Guillaume', depose_le: ilYa(70), echeance: ilYa(70),
+      titre: "Demande de rendez-vous d'un habitant du 20e qui veut s'engager dans la campagne",
+      fiche: { interlocuteur: 'Habitant du 20e (exemple)', lieu: '', aconvenir: true } },
     // v4 : deux infos, sans rien à valider.
     { id: 'q6', type: 'info', pole: 'cabinet', depose_par: 'Guillaume', depose_le: ilYa(20), echeance: ilYa(20),
       titre: 'Compte rendu du conseil de quartier Exemple',
@@ -131,12 +139,18 @@ const SOURCE = {
     S.demandes.push(q); return { ok: true, id: q.id };
   },
   async ordonner(ids) { poserOrdre(ids); S.ordreLocal = null; return { ok: true }; },
+  async cleClaude(mode) {
+    if (mode === 'creer') { S.cleExemple = { active: true, le: new Date().toISOString(), par: S.moi.nom }; return Object.assign({ ok: true, cle: 'pcl_exemple-cle-de-demonstration-sans-valeur' }, S.cleExemple); }
+    if (mode === 'couper') { S.cleExemple = null; return { ok: true, active: false }; }
+    return Object.assign({ ok: true, active: false }, S.cleExemple || {});
+  },
   async archiver(id, archive) { if (archive) S.archives.add(id); else S.archives.delete(id); return { ok: true }; },
   async modifier(id, q) {
     const d = S.demandes.find(x => x.id === id);
     if (!d) throw new Error('Déjà tranchée : modification impossible.');
     d.titre = q.titre; d.mot = q.mot || ''; d.pieces = (q.pieces || []).map(p => p.url ? pieceExemple(p.url) : p);
-    if (d.type === 'message' || d.type === 'info') d.type = q.type;
+    if (['message', 'info', 'invitation'].includes(d.type) || (d.type === 'rdv' && d.fiche)) d.type = q.type;
+    if (q.fiche && (d.type === 'invitation' || d.type === 'rdv')) d.fiche = q.fiche; else if (d.type !== 'rdv') delete d.fiche;
     d.urgent = !!q.urgent && d.type !== 'info'; d.modifie_le = new Date().toISOString();
     return { ok: true, id };
   },
