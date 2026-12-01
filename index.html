@@ -98,7 +98,7 @@ body.onglet-agenda #vue-trancher{display:none}
 .rubrique{display:flex;align-items:center;gap:8px;margin:4px 2px 9px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--doux)}
 .rubrique.urgente{color:var(--urgent)}
 .rubrique .nb{font-weight:400}
-.rubrique.urgente~.rubrique{margin-top:18px}
+.barre-urgent{border:0;border-top:2px solid var(--ligne-forte);margin:14px 2px 14px}
 .corps-carte{display:block;width:100%;text-align:left;padding:14px 16px 12px}
 .ligne1{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
 .etiq{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
@@ -376,6 +376,13 @@ body.equipe .vu-rapide{display:none}
 .voile-glisser svg{width:22px;height:22px}
 .voile-glisser.sur-rdv{background:transparent}
 .voile-glisser.sur-rdv>div{display:none}
+.evt.plein,.journee.plein{background:var(--ev);border-color:var(--ev);color:#fff}
+.evt.plein .h small,.evt.plein .l,.evt.plein .drapeau,.journee.plein small{color:rgba(255,255,255,.88)}
+.evt.plein.clair,.journee.plein.clair{color:#1B1B1B}
+.evt.plein.clair .h small,.evt.plein.clair .l,.evt.plein.clair .drapeau,.journee.plein.clair small{color:rgba(0,0,0,.68)}
+.evt.plein::before,.journee.plein::before{display:none}
+.evt.plein.encours{outline:3px solid var(--encre);outline-offset:-3px}
+.evt.plein .joindre{color:inherit;border-color:currentColor;background:transparent}
 .evt.cible{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-pale)}
 .joindre{display:inline-flex;align-items:center;gap:5px;margin-top:9px;color:var(--doux);font-size:14px;font-weight:600;border:1px dashed var(--ligne-forte);border-radius:0;padding:5px 11px}
 .joindre svg{width:15px;height:15px}
@@ -388,6 +395,12 @@ body.equipe .vu-rapide{display:none}
 .video-locale{width:100%;max-height:calc(100vh - 190px);background:#000;border-radius:var(--rayon-p)}
 /* Envois de l'équipe, avec la réponse de Sophia sur le message même */
 .carte-envoi{padding:13px 15px 12px 17px}
+.poignee{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;margin:-6px -2px -6px -8px;color:var(--ligne-forte);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+.poignee svg{width:20px;height:20px}
+.carte-envoi .ligne1 .etiq{flex:1;min-width:0}
+.carte-envoi .auteur{flex-wrap:wrap;row-gap:1px}
+.carte-envoi.saisie{position:relative;z-index:5;border-color:var(--encre);transition:none}
+.carte-envoi.saisie .poignee{color:var(--encre);cursor:grabbing}
 .carte-envoi .docs{margin-top:9px}
 .reponse{margin-top:11px;border-radius:var(--rayon-p);padding:10px 12px;background:color-mix(in srgb,var(--r) 9%,#fff);border:1px solid color-mix(in srgb,var(--r) 22%,#fff)}
 .rep-tete{font-size:14px;color:var(--doux)}
