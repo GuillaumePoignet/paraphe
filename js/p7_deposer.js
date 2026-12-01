@@ -77,6 +77,8 @@ function rendreComposeur() {
   caseUrgent.addEventListener('change', () => { if (caseUrgent.checked) caseInfo.checked = false; });
   const choixFichier = el('input', { type: 'file', multiple: true, hidden: true, onchange: (e) => { ajouterFichiers(e.target.files); e.target.value = ''; } });
   const envoyer = el('button', { class: 'm-envoyer', type: 'button', 'aria-label': 'Envoyer' }, [icone('envoyer'), el('span', null, 'Envoyer')]);
+  // v12 (01/12/2026, JL : « possibilité de mettre un arbitrage en brouillon ») : garder sans envoyer à Sophia.
+  const brouillon = el('button', { class: 'm-brouillon', type: 'button' }, 'Brouillon');
 
   // v11 (01/12/2026, JL : « est ce que tu pense qu'on pourrait faire quelque chose comme ca aussi pour certains type
   // d'arbitrage d'agenda » ; choix : « Oui, comme la maquette », « Objet seulement » obligatoire) : Message, Invitation
@@ -172,8 +174,9 @@ function rendreComposeur() {
   }
   COMPO.ajouter = ajouterFichiers;
 
-  async function partir() {
+  async function partir(enBrouillon) {
     msg.textContent = '';
+    enBrouillon = enBrouillon === true;
     const fiche = COMPO.mode && COMPO.mode !== 'message';
     let titre, mot, liens;
     if (fiche) {
@@ -185,7 +188,7 @@ function rendreComposeur() {
       if (!titre) { msg.textContent = 'Message ou fichier requis.'; zone.focus(); return; }
     }
     const pieces = COMPO.pieces.concat(liens.map(u => ({ url: u })));
-    envoyer.disabled = true; zone.disabled = true;
+    envoyer.disabled = true; brouillon.disabled = true; zone.disabled = true;
     const lib = $('span', envoyer);
     try {
       const prets = await televerserTout(pieces, (i, n, f) => {
@@ -196,31 +199,38 @@ function rendreComposeur() {
       const q = { type: fiche ? COMPO.mode : caseInfo.checked ? 'info' : 'message', titre, pieces: prets };
       if (fiche) q.fiche = lireFiche();
       if (mot) q.mot = mot;
+      if (enBrouillon) q.brouillon = true;
       if (caseUrgent.checked) q.urgent = true;
       const modif = COMPO.edition;
-      if (modif) await SOURCE.modifier(modif.id, q); else await SOURCE.deposer(q);
+      if (modif) {
+        await SOURCE.modifier(modif.id, q);
+        // Un brouillon modifié part chez Sophia avec « Envoyer », reste brouillon avec « Brouillon ».
+        if (modif.brouillon && !enBrouillon) await SOURCE.envoyer(modif.id);
+      } else await SOURCE.deposer(q);
       zone.value = ''; ajuster(); COMPO.pieces = []; rendrePieces();
       caseInfo.checked = false; caseUrgent.checked = false;
       viderFiche(); choisirMode('message'); zone.blur();
       finirEdition();
       await SOURCE.recharger();
-      toast(modif ? 'Modification enregistrée.' : q.type === 'info' ? 'Envoyé pour info.' : 'Envoyé.');
+      toast(enBrouillon ? 'Enregistré en brouillon.' : modif && modif.brouillon ? 'Envoyé à Sophia.' : modif ? 'Modification enregistrée.' : q.type === 'info' ? 'Envoyé pour info.' : 'Envoyé.');
     } catch (err) {
       msg.textContent = err.message === 'hors-ligne' ? 'Pas de connexion : envoi impossible.' : err.message;
     }
-    envoyer.disabled = false; zone.disabled = false; lib.textContent = COMPO.edition ? 'Enregistrer' : 'Envoyer';
+    envoyer.disabled = false; brouillon.disabled = false; zone.disabled = false;
+    lib.textContent = COMPO.edition && !COMPO.edition.brouillon ? 'Enregistrer' : 'Envoyer';
   }
-  envoyer.addEventListener('click', partir);
+  envoyer.addEventListener('click', () => partir(false));
+  brouillon.addEventListener('click', () => partir(true));
 
   // v10 (29/11/2026, JL : « ajouter la possibilité coté collaborateur de modifier les arbitrages envoyés tout moment ») :
   // le message revient dans la zone d'écriture, avec ses pièces et ses cases ; « Enregistrer » remplace « Envoyer ».
   const bandeau = el('div', { class: 'm-edition', hidden: true });
   function finirEdition() {
     COMPO.edition = null; bandeau.hidden = true; bandeau.innerHTML = '';
-    $('span', envoyer).textContent = 'Envoyer';
+    $('span', envoyer).textContent = 'Envoyer'; brouillon.hidden = false;
   }
   COMPO.editer = (d) => {
-    COMPO.edition = { id: d.id };
+    COMPO.edition = { id: d.id, brouillon: d.statut === 'brouillon' };
     if (estFicheD(d)) { choisirMode(d.type); remplirFiche(d); zone.value = ''; }
     else { choisirMode('message'); viderFiche(); }
     if (!estFicheD(d)) zone.value = d.titre + (d.mot ? '\n' + d.mot : '');
@@ -229,9 +239,11 @@ function rendreComposeur() {
     msg.textContent = '';
     rendrePieces(); ajuster();
     bandeau.hidden = false; bandeau.innerHTML = '';
-    bandeau.append(el('span', null, 'Modification : « ' + d.titre + ' »'),
+    bandeau.append(el('span', null, (COMPO.edition.brouillon ? 'Brouillon : « ' : 'Modification : « ') + d.titre + ' »'),
       el('button', { type: 'button', onclick: () => { zone.value = ''; COMPO.pieces = []; rendrePieces(); ajuster(); caseInfo.checked = caseUrgent.checked = false; viderFiche(); choisirMode('message'); finirEdition(); } }, 'Annuler'));
-    $('span', envoyer).textContent = 'Enregistrer';
+    // Un arbitrage déjà envoyé s'enregistre ; un brouillon s'envoie à Sophia ou reste brouillon.
+    $('span', envoyer).textContent = COMPO.edition.brouillon ? 'Envoyer' : 'Enregistrer';
+    brouillon.hidden = !COMPO.edition.brouillon;
     z.scrollIntoView({ block: 'start', behavior: 'smooth' });
     (estFicheD(d) ? fObjet : zone).focus();
   };
@@ -242,7 +254,7 @@ function rendreComposeur() {
       el('button', { class: 'm-trombone', type: 'button', 'aria-label': 'Joindre un fichier', title: 'Joindre un fichier', onclick: () => choixFichier.click() }, icone('trombone')),
       el('label', { class: 'm-case' }, [caseInfo, el('span', null, 'Info')]),
       el('label', { class: 'm-case urgent' }, [caseUrgent, el('span', null, 'Urgent')]),
-      envoyer,
+      el('span', { class: 'm-actions' }, [brouillon, envoyer]),
     ]),
     msg, choixFichier,
   ]);
@@ -341,9 +353,10 @@ function choisirPourRdv(id) {
   setTimeout(() => lien.focus(), 50);
 }
 
-// v11 (01/12/2026, JL : « le but c'est que tu le fasses » ; choix : « Clé de dépôt Claude ») : l'équipe crée la clé
-// de Claude, la voit une seule fois pour la ranger dans le Projet, et peut la couper à tout moment.
-async function ouvrirCleClaude() {
+// v11 (01/12/2026, JL : « le but c'est que tu le fasses » ; choix : « Clé de dépôt Claude ») ; v12 (JL : « en gros il faut
+// un clé par personne », « chacun peut brancher son ia ») : chaque compte crée la clé de son IA, la voit une seule fois,
+// et peut la couper ; l'IA ne dépose que des brouillons de ce compte.
+async function ouvrirCleIA() {
   const f = $('#feuille');
   const ouvrir = () => {
     f.hidden = false; $('#voile').hidden = false;
@@ -353,23 +366,23 @@ async function ouvrirCleClaude() {
     f.innerHTML = '';
     const msg = el('p', { class: 'c-msg', role: 'alert' });
     const quand = etat.le ? new Date(etat.le).toLocaleDateString('fr-FR') : '';
-    const enTete = [el('div', { class: 'poignee' }), el('h3', null, 'Clé de dépôt Claude'),
-      el('p', { class: 'cle-etat' }, etat.active ? 'Clé active, créée le ' + quand + (etat.par ? ' par ' + etat.par : '') + '.' : 'Aucune clé active.'),
-      el('p', { class: 'cle-etat' }, 'Avec cette clé, Claude dépose des messages et des fiches, et corrige les siens tant que Sophia n\'a pas répondu. Rien d\'autre.')];
+    const enTete = [el('div', { class: 'poignee' }), el('h3', null, 'Clé pour mon IA'),
+      el('p', { class: 'cle-etat' }, etat.active ? 'Clé active, créée le ' + quand + '.' : 'Aucune clé active.'),
+      el('p', { class: 'cle-etat' }, 'Avec cette clé, une IA (Claude ou une autre) prépare des brouillons au nom de ce compte, visibles par ce seul compte. Elle ne peut ni envoyer à Sophia, ni lire le reste de l\'appli.')];
     const action = async (mode, bouton) => {
       bouton.disabled = true; msg.textContent = '';
       try {
-        const r = await SOURCE.cleClaude(mode);
+        const r = await SOURCE.cleIA(mode);
         if (!r.ok) throw new Error(r.erreur || 'Erreur.');
         rendre(r, r.cle);
       } catch (err) { msg.textContent = err.message === 'hors-ligne' ? 'Pas de connexion.' : err.message; bouton.disabled = false; }
     };
     const blocs = [];
     if (cle) {
-      const champ = el('input', { readonly: true, value: cle, 'aria-label': 'Clé de dépôt Claude' });
+      const champ = el('input', { readonly: true, value: cle, 'aria-label': 'Clé pour mon IA' });
       blocs.push(el('div', { class: 'cle-valeur' }, [champ, el('button', { type: 'button', onclick: async () => {
         try { await navigator.clipboard.writeText(cle); toast('Clé copiée.'); } catch (e) { champ.select(); }
-      } }, 'Copier')]), el('p', { class: 'cle-etat' }, 'Montrée une seule fois. À ranger dans le Projet de Claude.'));
+      } }, 'Copier')]), el('p', { class: 'cle-etat' }, 'Montrée une seule fois. À donner à son IA.'));
     }
     const creer = el('button', { class: 'envoyer', type: 'button', style: { background: 'var(--accent)' } }, etat.active ? 'Remplacer la clé' : 'Créer une clé');
     creer.addEventListener('click', () => action('creer', creer));
@@ -385,7 +398,7 @@ async function ouvrirCleClaude() {
     f.append(...enTete, ...blocs, msg);
   };
   try {
-    const etat = await SOURCE.cleClaude('etat');
+    const etat = await SOURCE.cleIA('etat');
     rendre(etat.ok ? etat : { active: false });
   } catch (err) { toast(err.message === 'hors-ligne' ? 'Pas de connexion.' : err.message); return; }
   ouvrir();

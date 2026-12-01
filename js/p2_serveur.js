@@ -52,6 +52,7 @@ function appliquerEtat(j) {
   // y'au un temps d'actualisation ») : un état du serveur demandé avant que la réponse y soit arrivée ne fait pas
   // revenir la demande ; la décision prise ici reste affichée jusqu'à ce que le serveur la montre (2 minutes au plus).
   S.demandes = j.demandes || [];
+  S.brouillons = j.brouillons || [];   // v12
   S.tranchees = (j.tranchees || []).map(d => ({ demande: d, choix: d.choix, commentaire: d.commentaire, le: d.tranche_le }));
   // L'état porte l'agenda de J-7 à J+20 ; les jours chargés en plus (défilement) sont gardés.
   const debut = ajouterJours(debutJour(maintenant()), -7);
@@ -117,8 +118,12 @@ const SOURCE = {
   // v10 (30/11/2026) : l'ordre voulu par l'équipe ; il reste affiché ici jusqu'à ce que le serveur le montre.
   async ordonner(ids) { poserOrdre(ids); return appel('ordonner', { ids }); },
   async archiver(id, archive) { const r = await appel('archiver', { id, archive }); if (archive) S.archives.add(id); else S.archives.delete(id); return r; },
-  // v11 (01/12/2026, JL : choix « Clé de dépôt Claude ») : créer, couper ou lire l'état de la clé de Claude.
-  async cleClaude(mode) { return appel('cleClaude', { mode }); },
+  // v11 (01/12/2026) ; v12 (JL : « en gros il faut un clé par personne », « chacun peut brancher son ia ») :
+  // la clé de l'IA de ce compte : créer, couper ou lire son état.
+  async cleIA(mode) { return appel('cleIA', { mode }); },
+  // v12 (JL : « possibilité de mettre un arbitrage en brouillon ») : envoyer un brouillon à Sophia, ou le supprimer.
+  async envoyer(id) { return appel('envoyer', { id }); },
+  async supprimerBrouillon(id) { return appel('supprimerBrouillon', { id }); },
   async deposerDoc(o) { return appel('deposerDoc', o); },
   async televerser(nom, mime, contenu) { return appel('televerser', { nom, mime, contenu }); },
   // v8 (26/11/2026, JL : « Si jamais tu trouves le moyen de pouvoir importer de gros fichiers ») :
