@@ -77,8 +77,8 @@ function donneesExemple() {
       titre: 'Invitation dans la matinale de Radio Exemple',
       creneau: { debut: aJour(1, 9, 15), fin: aJour(1, 9, 30), lieu: 'Studio, 11e' },
       mot: 'Radio locale, émission matinale. Audience à vérifier.' },
-    // v11 (01/12/2026) : fiches Invitation et RDV, comme dans le document « Arbitrages » (l'une déposée par Claude).
-    { id: 'q9', type: 'invitation', pole: 'cabinet', depose_par: 'Claude', depose_le: ilYa(10), echeance: ilYa(10),
+    // v11 (01/12/2026) : fiches Invitation et RDV, comme dans le document « Arbitrages » (v12 : l'une préparée par l'IA de Guillaume).
+    { id: 'q9', type: 'invitation', pole: 'cabinet', depose_par: 'Guillaume', ia: true, depose_le: ilYa(10), echeance: ilYa(10),
       titre: "Réception d'une ambassade (exemple) pour l'anniversaire de relations diplomatiques",
       fiche: { interlocuteur: 'Ambassadrice (exemple)', debut: aJour(16, 17, 0), fin: aJour(16, 19, 30), lieu: "Résidence de l'ambassade, 16e" },
       mot: "Table ronde sur la relation bilatérale ; présentation d'un timbre commémoratif." },
@@ -104,7 +104,14 @@ function donneesExemple() {
       demande: { id: 'r3', type: 'info', pole: 'cabinet', depose_par: 'Guillaume', depose_le: ilYa(320), titre: 'La mairie confirme la salle pour jeudi' } },
   ];
 
-  return { demandes, agenda, tranchees };
+  // v12 : un brouillon préparé par l'IA du compte (visible seulement de ce compte, côté équipe).
+  const brouillons = [
+    { id: 'b1', statut: 'brouillon', type: 'invitation', pole: 'cabinet', ia: true, depose_par: 'Guillaume', depose_le: ilYa(5), echeance: ilYa(5),
+      titre: 'Inauguration de la médiathèque Exemple du 20e',
+      fiche: { interlocuteur: 'Mairie du 20e (exemple)', debut: aJour(9, 18, 30), fin: aJour(9, 20, 0), lieu: 'Médiathèque Exemple, 20e' },
+      mot: "Invitation reçue par courriel ce matin. Discours d'ouverture par le maire." },
+  ];
+  return { demandes, agenda, tranchees, brouillons };
 }
 
 function octetsBase64(b64) { const s = atob(b64), o = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) o[i] = s.charCodeAt(i); return o; }
@@ -118,6 +125,7 @@ const SOURCE = {
     const equipe = /equipe/.test(location.hash + location.search);
     S.moi = equipe ? { nom: 'Guillaume', role: 'equipe', pole: 'cabinet' } : { nom: 'Sophia', role: 'deputee' };
     S.tranchees = D.tranchees;
+    S.brouillons = equipe ? D.brouillons : [];
     toutRendre();
     return true;
   },
@@ -136,17 +144,26 @@ const SOURCE = {
     q.id = 'q' + Date.now(); q.depose_par = S.moi.nom; q.depose_le = new Date().toISOString(); q.pole = S.moi.pole || 'cabinet';
     q.echeance = q.echeance || q.depose_le;
     q.pieces = (q.pieces || []).map(p => p.url ? pieceExemple(p.url) : p);
+    if (q.brouillon) { delete q.brouillon; q.statut = 'brouillon'; S.brouillons.unshift(q); return { ok: true, id: q.id, brouillon: true }; }
     S.demandes.push(q); return { ok: true, id: q.id };
   },
+  async envoyer(id) {
+    const i = S.brouillons.findIndex(x => x.id === id);
+    if (i < 0) throw new Error('Brouillon introuvable.');
+    const d = S.brouillons.splice(i, 1)[0];
+    d.statut = 'attente'; d.depose_le = d.echeance = new Date().toISOString();
+    S.demandes.push(d); return { ok: true, id };
+  },
+  async supprimerBrouillon(id) { S.brouillons = S.brouillons.filter(x => x.id !== id); return { ok: true }; },
   async ordonner(ids) { poserOrdre(ids); S.ordreLocal = null; return { ok: true }; },
-  async cleClaude(mode) {
+  async cleIA(mode) {
     if (mode === 'creer') { S.cleExemple = { active: true, le: new Date().toISOString(), par: S.moi.nom }; return Object.assign({ ok: true, cle: 'pcl_exemple-cle-de-demonstration-sans-valeur' }, S.cleExemple); }
     if (mode === 'couper') { S.cleExemple = null; return { ok: true, active: false }; }
     return Object.assign({ ok: true, active: false }, S.cleExemple || {});
   },
   async archiver(id, archive) { if (archive) S.archives.add(id); else S.archives.delete(id); return { ok: true }; },
   async modifier(id, q) {
-    const d = S.demandes.find(x => x.id === id);
+    const d = S.demandes.find(x => x.id === id) || S.brouillons.find(x => x.id === id);
     if (!d) throw new Error('Déjà tranchée : modification impossible.');
     d.titre = q.titre; d.mot = q.mot || ''; d.pieces = (q.pieces || []).map(p => p.url ? pieceExemple(p.url) : p);
     if (['message', 'info', 'invitation'].includes(d.type) || (d.type === 'rdv' && d.fiche)) d.type = q.type;

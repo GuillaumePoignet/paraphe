@@ -200,6 +200,7 @@ function carteEnvoi(o) {
       el('span', { class: 'etiq' }, [
         o.nouveau ? el('span', { class: 'nouveau-tag' }, 'Nouveau') : null,
         auteur(d),
+        d.ia ? el('span', { class: 'ia-tag', title: "Préparé par l'IA de ce compte" }, 'IA') : null,
         estInfo(d) ? el('span', { class: 'type' }, [icone('info'), 'Info']) : null,
       ]),
       !o.rep && SOURCE.modifier ? el('button', { class: 'b-modif-envoi', onclick: () => modifierEnvoi(d) }, [icone('crayon'), 'Modifier']) : null,
@@ -212,7 +213,30 @@ function carteEnvoi(o) {
     pieces.length ? el('div', { class: 'docs' }, pieces.map(x =>
       el('button', { onclick: () => ouvrirPiece(x, pieces) }, [icone(iconePiece(x)), el('span', null, x.nom || x.titre || 'Document')]))) : null,
     o.rep ? blocReponse(d, o.rep) : null,
+    o.brouillon ? piedBrouillon(d) : null,
   ]);
+}
+
+// v12 : un brouillon part chez Sophia d'un toucher, ou se supprime (second toucher pour confirmer).
+function piedBrouillon(d) {
+  const suppr = el('button', { class: 'b-suppr', type: 'button' }, 'Supprimer');
+  suppr.addEventListener('click', async () => {
+    if (!suppr.dataset.sur) { suppr.dataset.sur = '1'; suppr.textContent = 'Confirmer'; return; }
+    try { await SOURCE.supprimerBrouillon(d.id); S.brouillons = S.brouillons.filter(x => x.id !== d.id); rendreListe(); toast('Brouillon supprimé.'); }
+    catch (err) { toast(err.message === 'hors-ligne' ? 'Pas de connexion.' : err.message); }
+  });
+  const env = el('button', { class: 'b-envoyer-sophia', type: 'button' }, 'Envoyer à Sophia');
+  env.addEventListener('click', () => envoyerBrouillon(d.id, env));
+  return el('div', { class: 'pied-brouillon' }, [suppr, env]);
+}
+async function envoyerBrouillon(id, bouton) {
+  if (bouton) bouton.disabled = true;
+  try {
+    await SOURCE.envoyer(id);
+    S.brouillons = S.brouillons.filter(x => x.id !== id);
+    await SOURCE.recharger();
+    toast('Envoyé à Sophia.');
+  } catch (err) { if (bouton) bouton.disabled = false; toast(err.message === 'hors-ligne' ? 'Pas de connexion.' : err.message); }
 }
 
 // v10 (29/11/2026, JL : « Pour le coté collaborateur, il faudrait une partie arbitrage, une partie arbitré et une
@@ -247,7 +271,16 @@ function rendreEnvois() {
     [lib, el('span', { class: 'nb' }, String(nb)), point ? el('span', { class: 'point-nouveau', 'aria-label': point + ' nouveau' + (point > 1 ? 'x' : '') }, String(point)) : null]);
   const zone = $('#liste');
   zone.innerHTML = '';
-  zone.appendChild(el('div', { class: 'segments' }, [seg('attente', 'Arbitrages', n, 0), seg('arbitres', 'Arbitrés', arbitresActifs().length, nouv)]));
+  // v12 (01/12/2026, JL : « possibilité de mettre un arbitrage en brouillon » ; choix : visible seulement par son auteur) :
+  // troisième partie « Brouillons » : ceux de ce compte et ceux que son IA a préparés.
+  zone.appendChild(el('div', { class: 'segments' }, [seg('attente', 'Arbitrages', n, 0), seg('arbitres', 'Arbitrés', arbitresActifs().length, nouv),
+    seg('brouillons', 'Brouillons', S.brouillons.length, 0)]));
+  if (S.vueEquipe === 'brouillons') {
+    const B = S.brouillons.slice().sort((a, b) => new Date(b.depose_le) - new Date(a.depose_le));
+    if (!B.length) zone.appendChild(el('div', { class: 'vide' }, [el('strong', null, 'Aucun brouillon')]));
+    B.forEach(d => zone.appendChild(carteEnvoi({ d, rep: null, quand: d.depose_le, brouillon: true })));
+    return;
+  }
   if (S.vueEquipe === 'arbitres') {
     const vu = lireVu();
     if (!actifs.length) zone.appendChild(el('div', { class: 'vide' }, [el('strong', null, S.filtrePole ? 'Rien pour « ' + S.filtrePole + ' »' : 'Aucune réponse à traiter')]));
