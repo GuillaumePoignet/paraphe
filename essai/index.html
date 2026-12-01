@@ -387,6 +387,17 @@ body.equipe .vu-rapide{display:none}
 .cle-valeur input{flex:1;min-width:0;font:inherit;font-size:14px;font-family:ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--ligne-forte);border-radius:0;padding:9px}
 .cle-valeur button{padding:0 14px;background:var(--accent);color:#fff;font-weight:600}
 .feuille .b-couper{display:block;width:100%;margin-top:10px;padding:12px;border:1px solid var(--non);color:var(--non);font-weight:600;font-size:15.5px}
+/* v12 (01/12/2026) : brouillons */
+.m-brouillon{display:inline-flex;align-items:center;height:40px;padding:0 11px;border:1px solid var(--ligne-forte);color:var(--encre);font-weight:600;font-size:14.5px}
+.m-brouillon[hidden]{display:none}
+.m-bas{flex-wrap:wrap;row-gap:8px}
+.m-actions{margin-left:auto;display:flex;gap:6px}
+.m-actions .m-envoyer{margin-left:0}
+.ia-tag{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);padding:1px 5px}
+.pied-brouillon{display:flex;gap:8px;margin-top:11px}
+.pied-brouillon button{height:40px;padding:0 14px;font-weight:600;font-size:15px}
+.pied-brouillon .b-envoyer-sophia{flex:1;background:var(--accent);color:#fff}
+.pied-brouillon .b-suppr{border:1px solid var(--non);color:var(--non)}
 .m-bas{display:flex;align-items:center;gap:6px;margin-top:4px}
 .m-trombone{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;color:var(--doux)}
 .m-trombone:hover{background:var(--fond);color:var(--accent)}
@@ -478,7 +489,7 @@ body.equipe .vu-rapide{display:none}
   <main class="colonnes">
     <section class="vue" id="vue-trancher">
       <!-- v4 (24/11/2026, JL : « "Arbitrage" plutot que "a trancher" ») : en-tête réduit au titre, à la cloche et à l'historique. -->
-      <h2 id="titre-liste"><span id="titre-txt">Arbitrages</span> <span class="compte" id="compte"></span><span class="actions"><button class="lien" id="btn-histo">Historique</button><span class="menu-zone"><button class="b-menu" id="btn-menu" aria-label="Menu" aria-expanded="false"></button><span class="menu" id="menu" hidden><button class="m-item cloche" id="btn-alerte" hidden></button><button class="m-item" id="btn-cle" hidden>Clé de dépôt Claude</button><button class="m-item" id="btn-deco" hidden>Se déconnecter</button></span></span></span></h2>
+      <h2 id="titre-liste"><span id="titre-txt">Arbitrages</span> <span class="compte" id="compte"></span><span class="actions"><button class="lien" id="btn-histo">Historique</button><span class="menu-zone"><button class="b-menu" id="btn-menu" aria-label="Menu" aria-expanded="false"></button><span class="menu" id="menu" hidden><button class="m-item cloche" id="btn-alerte" hidden></button><button class="m-item" id="btn-cle" hidden>Clé pour mon IA</button><button class="m-item" id="btn-deco" hidden>Se déconnecter</button></span></span></span></h2>
       <!-- v5 : filtre par pôle -->
       <div class="filtres" id="filtres"></div>
       <div id="liste"></div>
