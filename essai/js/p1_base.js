@@ -170,17 +170,41 @@ const ENCADRE = (() => { try { return window.top !== window; } catch (e) { retur
 const PILE = [];
 function empiler(fermer) { PILE.push(fermer); if (!ENCADRE) try { history.pushState({ n: PILE.length }, ''); } catch (e) {} }
 // « ensuite » (v5) : appelé une fois les écrans refermés (le retour du navigateur est différé).
-let ENSUITE = null;
+// v14 (01/12/2026, JL : « quand sophia valide un arbitrage, ca lui met pas le suivant ça remet le menu » ; « quand elle
+// rentre dans un arbitrage, et qu'elle dit oui non ou quoi après l'arbitrage s'archive et elle retourne sur la zone iu ya
+// tous les autres arbitrages ») : la suite (ouvrir l'arbitrage suivant) ne part qu'une fois revenu au bon niveau,
+// même si le téléphone signale le retour en plusieurs fois ; et si le téléphone ne le signale pas, elle part quand même.
+let ENSUITE = null, CIBLE = 0, SECOURS = null, CALME = 0, DECALE = false;
+function lancerEnsuite(parSecours) {
+  clearTimeout(SECOURS); SECOURS = null;
+  while (PILE.length > CIBLE) PILE.pop()();
+  const f = ENSUITE; ENSUITE = null;
+  // Le retour n'a pas été signalé à temps : s'il arrive en retard, il ne doit pas refermer l'écran qui vient de s'ouvrir.
+  CALME = parSecours ? Date.now() + 1500 : 0;
+  if (parSecours) DECALE = true;
+  if (f) setTimeout(f, 0);
+}
 function depiler(k, ensuite) {
   k = Math.min(k || 1, PILE.length);
   if (!k) { if (ensuite) ensuite(); return; }
   if (ENCADRE) { while (k--) PILE.pop()(); if (ensuite) ensuite(); return; }
   ENSUITE = ensuite || null;
-  try { history.go(-k); } catch (e) { while (k--) PILE.pop()(); const f = ENSUITE; ENSUITE = null; if (f) f(); }
+  CIBLE = PILE.length - k;
+  clearTimeout(SECOURS);
+  SECOURS = setTimeout(() => { if (ENSUITE || PILE.length > CIBLE) lancerEnsuite(true); }, 700);
+  try { history.go(-k); } catch (e) { lancerEnsuite(); }
 }
 window.addEventListener('popstate', (e) => {
   const n = (e.state && e.state.n) || 0;
+  if (!SECOURS && Date.now() < CALME) { CALME = 0; try { history.pushState({ n: PILE.length }, ''); } catch (er) {} return; }
+  // Après un retour jamais signalé, l'historique garde des pas en trop : un retour referme quand même l'écran du dessus.
+  if (!SECOURS && DECALE && n >= PILE.length) {
+    if (PILE.length) PILE.pop()();
+    try { history.replaceState({ n: PILE.length }, ''); } catch (er) {}
+    return;
+  }
   while (PILE.length > n) PILE.pop()();
-  const f = ENSUITE; ENSUITE = null;
-  if (f) f();
+  // Retour signalé en plusieurs fois : on attend d'être revenu au niveau voulu.
+  if (SECOURS && n > CIBLE) return;
+  if (SECOURS) lancerEnsuite();
 });
