@@ -2,7 +2,7 @@
  "morceaux": [
   {
    "nom": "p1_base.js",
-   "empreinte": "e7dbbee912"
+   "empreinte": "13e25ce704"
   },
   {
    "nom": "fichiers_exemple.js",
@@ -14,7 +14,7 @@
   },
   {
    "nom": "p3_trancher.js",
-   "empreinte": "f51fd389e2"
+   "empreinte": "1e7d50788b"
   },
   {
    "nom": "p4_agenda.js",
@@ -26,7 +26,7 @@
   },
   {
    "nom": "p6_demarrage.js",
-   "empreinte": "31cd868aa4"
+   "empreinte": "43856f44bd"
   },
   {
    "nom": "p7_deposer.js",
