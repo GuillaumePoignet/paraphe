@@ -357,6 +357,36 @@ body.equipe .vu-rapide{display:none}
 .m-pj small{color:var(--doux);font-weight:400}
 .m-pj button{width:26px;height:26px;display:grid;place-items:center;border-radius:50%;color:var(--accent)}
 .m-pj button svg{width:14px;height:14px}
+/* v11 (01/12/2026) : fiche Invitation / RDV */
+.composeur [hidden]{display:none!important}
+.f-seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--ligne-forte);margin:2px 0 10px}
+.f-seg button{height:38px;font-size:15px;font-weight:600;color:var(--doux)}
+.f-seg button+button{border-left:1px solid var(--ligne-forte)}
+.f-seg button.actif{background:var(--encre);color:#fff}
+.f-form{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px 10px;align-items:center;padding:2px 4px 6px}
+.f-form>label{font-size:14px;color:var(--doux);font-weight:600}
+.f-form input[type=text],.f-form input[type=date],.f-form input[type=time],.f-form textarea{min-width:0;box-sizing:border-box;font:inherit;font-size:16px;border:1px solid var(--ligne-forte);border-radius:0;padding:8px 9px;width:100%;color:var(--encre);background:#fff;-webkit-appearance:none;appearance:none;min-height:40px}
+.f-form input:disabled{background:var(--fond);color:var(--doux)}
+.f-form textarea{min-height:70px;resize:vertical}
+.f-form input:focus,.f-form textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.f-heures{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--doux)}
+.f-heures input{flex:1;padding:8px 5px!important}
+.f-convenir{display:flex;gap:7px;align-items:center;font-size:14.5px;color:var(--doux);font-weight:600;margin-top:-2px}
+.f-convenir input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.f-tag{font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--non);text-transform:uppercase;margin:2px 0 1px}
+.f-lignes{display:grid;grid-template-columns:92px minmax(0,1fr);gap:3px 10px;margin:7px 0 0;font-size:15px}
+.f-lignes dt{color:var(--doux)}
+.f-lignes dd{margin:0;color:var(--encre)}
+.f-fiche{border:1px solid var(--ligne);background:var(--carte);margin-top:14px}
+.f-fiche .r{display:grid;grid-template-columns:118px minmax(0,1fr);border-top:1px solid var(--ligne)}
+.f-fiche .r:first-child{border-top:0}
+.f-fiche .r>*{padding:11px 13px;font-size:16px;white-space:pre-line}
+.f-fiche .r>b{color:var(--doux);font-weight:600;font-size:14.5px;border-right:1px solid var(--ligne)}
+.cle-etat{font-size:15px;color:var(--doux);margin:0 0 6px}
+.cle-valeur{display:flex;gap:8px;margin:10px 0 4px}
+.cle-valeur input{flex:1;min-width:0;font:inherit;font-size:14px;font-family:ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--ligne-forte);border-radius:0;padding:9px}
+.cle-valeur button{padding:0 14px;background:var(--accent);color:#fff;font-weight:600}
+.feuille .b-couper{display:block;width:100%;margin-top:10px;padding:12px;border:1px solid var(--non);color:var(--non);font-weight:600;font-size:15.5px}
 .m-bas{display:flex;align-items:center;gap:6px;margin-top:4px}
 .m-trombone{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;color:var(--doux)}
 .m-trombone:hover{background:var(--fond);color:var(--accent)}
@@ -395,12 +425,12 @@ body.equipe .vu-rapide{display:none}
 .video-locale{width:100%;max-height:calc(100vh - 190px);background:#000;border-radius:var(--rayon-p)}
 /* Envois de l'équipe, avec la réponse de Sophia sur le message même */
 .carte-envoi{padding:13px 15px 12px 17px}
-.poignee{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;margin:-6px -2px -6px -8px;color:var(--ligne-forte);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
-.poignee svg{width:20px;height:20px}
+.b-glisser{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;margin:-6px -2px -6px -8px;color:var(--ligne-forte);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+.b-glisser svg{width:20px;height:20px}
 .carte-envoi .ligne1 .etiq{flex:1;min-width:0}
 .carte-envoi .auteur{flex-wrap:wrap;row-gap:1px}
 .carte-envoi.saisie{position:relative;z-index:5;border-color:var(--encre);transition:none}
-.carte-envoi.saisie .poignee{color:var(--encre);cursor:grabbing}
+.carte-envoi.saisie .b-glisser{color:var(--encre);cursor:grabbing}
 .carte-envoi .docs{margin-top:9px}
 .reponse{margin-top:11px;border-radius:var(--rayon-p);padding:10px 12px;background:color-mix(in srgb,var(--r) 9%,#fff);border:1px solid color-mix(in srgb,var(--r) 22%,#fff)}
 .rep-tete{font-size:14px;color:var(--doux)}
@@ -448,7 +478,7 @@ body.equipe .vu-rapide{display:none}
   <main class="colonnes">
     <section class="vue" id="vue-trancher">
       <!-- v4 (24/11/2026, JL : « "Arbitrage" plutot que "a trancher" ») : en-tête réduit au titre, à la cloche et à l'historique. -->
-      <h2 id="titre-liste"><span id="titre-txt">Arbitrages</span> <span class="compte" id="compte"></span><span class="actions"><button class="lien" id="btn-histo">Historique</button><span class="menu-zone"><button class="b-menu" id="btn-menu" aria-label="Menu" aria-expanded="false"></button><span class="menu" id="menu" hidden><button class="m-item cloche" id="btn-alerte" hidden></button><button class="m-item" id="btn-deco" hidden>Se déconnecter</button></span></span></span></h2>
+      <h2 id="titre-liste"><span id="titre-txt">Arbitrages</span> <span class="compte" id="compte"></span><span class="actions"><button class="lien" id="btn-histo">Historique</button><span class="menu-zone"><button class="b-menu" id="btn-menu" aria-label="Menu" aria-expanded="false"></button><span class="menu" id="menu" hidden><button class="m-item cloche" id="btn-alerte" hidden></button><button class="m-item" id="btn-cle" hidden>Clé de dépôt Claude</button><button class="m-item" id="btn-deco" hidden>Se déconnecter</button></span></span></span></h2>
       <!-- v5 : filtre par pôle -->
       <div class="filtres" id="filtres"></div>
       <div id="liste"></div>
