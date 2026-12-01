@@ -271,6 +271,8 @@ function rendreEnvois() {
     [lib, el('span', { class: 'nb' }, String(nb)), point ? el('span', { class: 'point-nouveau', 'aria-label': point + ' nouveau' + (point > 1 ? 'x' : '') }, String(point)) : null]);
   const zone = $('#liste');
   zone.innerHTML = '';
+  // v13 : le titre dit la partie affichée (à l'ordinateur, les parties sont dans le menu de gauche).
+  $('#titre-txt').textContent = { attente: 'Arbitrages', arbitres: 'Arbitrés', brouillons: 'Brouillons' }[S.vueEquipe] || 'Arbitrages';
   // v12 (01/12/2026, JL : « possibilité de mettre un arbitrage en brouillon » ; choix : visible seulement par son auteur) :
   // troisième partie « Brouillons » : ceux de ce compte et ceux que son IA a préparés.
   zone.appendChild(el('div', { class: 'segments' }, [seg('attente', 'Arbitrages', n, 0), seg('arbitres', 'Arbitrés', arbitresActifs().length, nouv),

@@ -14,13 +14,58 @@ function rendreOnglets() {
   oa.append(icone('agenda'), 'Agenda');
   ot.setAttribute('aria-selected', String(S.onglet === 'trancher'));
   oa.setAttribute('aria-selected', String(S.onglet === 'agenda'));
+  rendreCote();
+}
+
+// v13 (01/12/2026, JL : « est ce qu'on ferait pas aussi onglet sur l'ordinateur genre à gauche on met le menu » ;
+// choix : « une petite colonne menu, puis l'autre en grand ») : à l'ordinateur, un menu fixe à gauche reprend les
+// onglets, les parties de l'équipe, l'historique, les filtres par compte et le menu ⋮ ; la vue choisie prend le reste.
+// Au téléphone, ce menu est caché et rien ne change.
+function rendreCote() {
+  const z = $('#cote');
+  if (!z || !S.moi) return;
+  z.innerHTML = '';
+  const equipe = !estDeputee();
+  const item = (lib, ico, actif, clic, nb, extra) => el('button', { class: 'c-item' + (actif ? ' actif' : ''), type: 'button', 'aria-current': actif ? 'page' : null, onclick: clic },
+    [ico ? icone(ico) : null, lib, extra || null, nb != null ? el('span', { class: 'nb' }, String(nb)) : null]);
+  const vers = (v) => () => { if (S.onglet !== 'trancher') choisirOnglet('trancher'); if (equipe && S.vueEquipe !== v) choisirVueEquipe(v); else rendreListe(); };
+  const enListe = S.onglet === 'trancher';
+  const vues = [];
+  if (equipe) {
+    const nouv = typeof nouveauxArbitres === 'function' ? nouveauxArbitres().length : 0;
+    vues.push(item('Arbitrages', 'liste', enListe && S.vueEquipe === 'attente', vers('attente'), S.demandes.length),
+      item('Arbitrés', 'oui', enListe && S.vueEquipe === 'arbitres', vers('arbitres'), arbitresActifs().length, nouv ? el('span', { class: 'point-nouveau' }, String(nouv)) : null),
+      item('Brouillons', 'crayon', enListe && S.vueEquipe === 'brouillons', vers('brouillons'), S.brouillons.length));
+  } else {
+    vues.push(item('Arbitrages', 'liste', enListe, vers('attente'), S.demandes.filter(d => !estInfo(d)).length));
+  }
+  vues.push(item('Agenda', 'agenda', S.onglet === 'agenda', () => choisirOnglet('agenda')),
+    item('Historique', 'historique', false, () => ouvrirHisto()));
+  z.append(el('div', { class: 'c-titre' }, 'Paraphe'), el('div', { class: 'c-groupe' }, vues));
+  // Filtres par compte : ceux de la liste, repris ici (même effet).
+  const filtres = [...document.querySelectorAll('#filtres .filtre')];
+  if (filtres.length) {
+    z.append(el('div', { class: 'c-groupe' }, [el('div', { class: 'c-sec' }, 'Comptes'), ...filtres.map(f => {
+      const nb = $('.nb', f);
+      return item(f.dataset.compte, null, f.classList.contains('actif'), () => { if (S.onglet !== 'trancher') choisirOnglet('trancher'); f.click(); }, nb ? nb.textContent : null, null);
+    })]));
+    [...z.querySelectorAll('.c-groupe:last-child .c-item')].forEach((b, i) => b.prepend(el('i', { style: { '--c': filtres[i].style.getPropertyValue('--c') } })));
+  }
+  // Le menu ⋮ : notifications, clé de l'IA, déconnexion.
+  const bas = [];
+  const alerte = $('#btn-alerte');
+  if (alerte && !alerte.hidden) bas.push(item(alerte.textContent.trim() || 'Notifications', 'cloche', false, () => alerte.click()));
+  if (!$('#btn-cle').hidden) bas.push(item('Clé pour mon IA', 'cle', false, () => ouvrirCleIA()));
+  if (!$('#btn-deco').hidden) bas.push(item('Se déconnecter', 'sortie', false, () => SOURCE.deconnexion()));
+  if (bas.length) z.append(el('div', { class: 'c-groupe c-bas' }, bas));
 }
 function choisirOnglet(o) {
   S.onglet = o;
   document.body.className = 'onglet-' + o + (estDeputee() ? '' : ' equipe');
   rendreOnglets();
   window.scrollTo(0, 0);
-  if (o === 'agenda') placerBande(S.jourPos != null ? S.jourPos : S.jourSel, false);   // la bande n'a sa largeur qu'une fois visible
+  // la bande n'a sa largeur qu'une fois visible ; v13 : à l'ordinateur, elle prend toute la place (plus de jours).
+  if (o === 'agenda') { joursVisibles(); placerBande(S.jourPos != null ? S.jourPos : S.jourSel, false); }
 }
 function estDeputee() { return !S.moi || S.moi.role === 'deputee'; }
 
