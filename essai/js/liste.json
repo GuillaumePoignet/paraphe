@@ -14,7 +14,7 @@
   },
   {
    "nom": "p3_trancher.js",
-   "empreinte": "1e7d50788b"
+   "empreinte": "75da060408"
   },
   {
    "nom": "p4_agenda.js",
@@ -26,7 +26,7 @@
   },
   {
    "nom": "p6_demarrage.js",
-   "empreinte": "43856f44bd"
+   "empreinte": "7a569baef8"
   },
   {
    "nom": "p7_deposer.js",
@@ -34,7 +34,7 @@
   },
   {
    "nom": "p8_alertes.js",
-   "empreinte": "4ced1cc0d8"
+   "empreinte": "a63092c082"
   },
   {
    "nom": "p9_lancement.js",
