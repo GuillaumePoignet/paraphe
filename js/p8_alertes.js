@@ -14,6 +14,26 @@ function horsEcranAccueil() {
   return !(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
 }
 
+// v15 (01/12/2026, JL : « Possible de faire une application pour l'ordi aussi ? » ; choix : « Oui, ajoute le bouton ») :
+// à l'ordinateur, « Installer l'appli » dans le menu de gauche quand le navigateur le permet (Chrome, Edge),
+// ou la marche à suivre dans Safari sur Mac. Rien une fois l'appli installée.
+function surMacSafari() {
+  const u = navigator.userAgent;
+  return /Macintosh/.test(u) && /Safari/.test(u) && !/Chrome|Chromium|Edg|Firefox|OPR/.test(u) && !navigator.maxTouchPoints;
+}
+function installation() {
+  if (!horsEcranAccueil()) return null;
+  if (window.__installer) return async () => {
+    const e = window.__installer;
+    try { await e.prompt(); const r = await e.userChoice; if (r && r.outcome === 'accepted') window.__installer = null; } catch (er) { window.__installer = null; }
+    rendreCote();
+  };
+  if (surMacSafari()) return () => toast('Dans Safari : menu Fichier, puis « Ajouter au Dock ».');
+  return null;
+}
+document.addEventListener('paraphe-installable', () => rendreCote());
+window.addEventListener('appinstalled', () => { window.__installer = null; rendreCote(); });
+
 // v4 (24/11/2026, JL : invitation « Activer » remplacée par une petite cloche
 // discrète en haut). Point rose : alertes pas encore activées sur cet appareil.
 function cloche(etat, action) {

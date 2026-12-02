@@ -298,47 +298,75 @@ function rendreEnvois() {
 // v10 (30/11/2026, 02h00, JL : « il faut que les collab puisse organiser l'ordre des demandes en c'ique and drag ») :
 // on saisit une carte par sa poignée (doigt ou souris), elle suit le geste et prend sa place parmi les demandes
 // de son groupe (urgentes ou non) ; au lâcher, le nouvel ordre part au serveur.
+// v15 (01/12/2026, JL : « Ça bug le switch de place d'arbitrage » ; « Ça marche mais c'est pas fluide », à l'ordinateur) :
+// les voisines glissent au lieu de sauter, le défilement près du bord continue tant qu'on y reste,
+// la carte lâchée rejoint sa place en douceur, et aucune remise à jour ne redessine la liste pendant le geste.
+let DEPLACE = false;
 function saisirCarte(ev) {
   const carte = ev.target.closest('.carte-envoi'), zone = $('#liste');
-  if (!carte || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+  if (!carte || DEPLACE || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
   ev.preventDefault();
   const poignee = ev.currentTarget;
   try { poignee.setPointerCapture(ev.pointerId); } catch (e) {}
+  DEPLACE = true;
   const urgent = carte.classList.contains('est-urgent');
   const voisine = sens => { let x = carte; do { x = sens > 0 ? x.nextElementSibling : x.previousElementSibling; } while (x && !x.classList.contains('carte-envoi')); return x && x.classList.contains('est-urgent') === urgent ? x : null; };
   const pas = x => x.getBoundingClientRect().height + parseFloat(getComputedStyle(x).marginBottom || 0);
   const avant = [...zone.querySelectorAll('.carte-envoi')].map(x => x.dataset.id).join(',');
-  let y0 = ev.clientY + window.scrollY, defile = 0;
+  // La voisine déplacée part de son ancienne place et glisse jusqu'à la nouvelle.
+  const glisser = (v, de) => {
+    v.style.transition = 'none'; v.style.transform = 'translateY(' + de + 'px)';
+    v.getBoundingClientRect();
+    v.style.transition = 'transform .16s ease-out'; v.style.transform = '';
+  };
+  let y0 = ev.clientY + window.scrollY, yEcran = ev.clientY, image = 0, fini = false;
   carte.classList.add('saisie');
+  const placer = () => {
+    image = 0;
+    let dy = yEcran + window.scrollY - y0, v;
+    while (dy > 0 && (v = voisine(1)) && dy > pas(v) / 2) { const h = pas(v); v.after(carte); y0 += h; dy -= h; glisser(v, h); }
+    while (dy < 0 && (v = voisine(-1)) && -dy > pas(v) / 2) { const h = pas(v); v.before(carte); y0 -= h; dy += h; glisser(v, -h); }
+    carte.style.transform = 'translateY(' + dy + 'px)';
+  };
+  // Près du bord de l'écran, la page défile en continu, plus vite au plus près du bord.
+  const defiler = () => {
+    if (fini) return;
+    const haut = 80, bas = innerHeight - 90;
+    const v = yEcran < haut ? -Math.ceil((haut - yEcran) / 6) : yEcran > bas ? Math.ceil((yEcran - bas) / 6) : 0;
+    if (v) { const s0 = window.scrollY; window.scrollBy(0, v); if (window.scrollY !== s0) placer(); }
+    requestAnimationFrame(defiler);
+  };
+  requestAnimationFrame(defiler);
   const bouger = e => {
     if (e.pointerId !== ev.pointerId) return;
-    // Près du bord de l'écran, la page défile pour atteindre les demandes plus haut ou plus bas.
-    defile = e.clientY < 70 ? -12 : e.clientY > innerHeight - 90 ? 12 : 0;
-    if (defile) window.scrollBy(0, defile);
-    let dy = e.clientY + window.scrollY - y0, v;
-    while (dy > 0 && (v = voisine(1)) && dy > pas(v) / 2) { const h = pas(v); v.after(carte); y0 += h; dy -= h; }
-    while (dy < 0 && (v = voisine(-1)) && -dy > pas(v) / 2) { const h = pas(v); v.before(carte); y0 -= h; dy += h; }
-    carte.style.transform = 'translateY(' + dy + 'px)';
+    yEcran = e.clientY;
+    if (!image) image = requestAnimationFrame(placer);
   };
   const lacher = e => {
     if (e.pointerId !== ev.pointerId) return;
-    poignee.removeEventListener('pointermove', bouger);
-    poignee.removeEventListener('pointerup', lacher);
-    poignee.removeEventListener('pointercancel', lacher);
-    carte.classList.remove('saisie');
-    carte.style.transform = '';
-    const vus = [...zone.querySelectorAll('.carte-envoi')].map(x => x.dataset.id);
-    if (vus.join(',') === avant) return;
-    // Avec un filtre, seules les demandes visibles changent de place ; les autres gardent les leurs.
-    const tout = S.demandes.slice().sort(ordreEquipe).map(d => d.id), places = new Set(vus);
-    let i = 0;
-    const ids = tout.map(id => places.has(id) ? vus[i++] : id);
-    SOURCE.ordonner(ids).then(() => {}, err => { toast(err.message === 'hors-ligne' ? 'Pas de connexion : ordre non enregistré.' : err.message); S.ordreLocal = null; if (SOURCE.recharger) SOURCE.recharger(); });
-    rendreListe();
+    fini = true;
+    if (image) { cancelAnimationFrame(image); placer(); }
+    window.removeEventListener('pointermove', bouger);
+    window.removeEventListener('pointerup', lacher);
+    window.removeEventListener('pointercancel', lacher);
+    carte.style.transition = 'transform .14s ease-out'; carte.style.transform = '';
+    setTimeout(() => {
+      carte.classList.remove('saisie'); carte.style.transition = '';
+      DEPLACE = false;
+      const vus = [...zone.querySelectorAll('.carte-envoi')].map(x => x.dataset.id);
+      if (vus.join(',') === avant) { rendreListe(); return; }
+      // Avec un filtre, seules les demandes visibles changent de place ; les autres gardent les leurs.
+      const tout = S.demandes.slice().sort(ordreEquipe).map(d => d.id), places = new Set(vus);
+      let i = 0;
+      const ids = tout.map(id => places.has(id) ? vus[i++] : id);
+      SOURCE.ordonner(ids).then(() => {}, err => { toast(err.message === 'hors-ligne' ? 'Pas de connexion : ordre non enregistré.' : err.message); S.ordreLocal = null; if (SOURCE.recharger) SOURCE.recharger(); });
+      rendreListe();
+    }, 150);
   };
-  poignee.addEventListener('pointermove', bouger);
-  poignee.addEventListener('pointerup', lacher);
-  poignee.addEventListener('pointercancel', lacher);
+  // Déplacer la carte dans la page fait perdre la « capture » de la souris : on écoute toute la fenêtre.
+  window.addEventListener('pointermove', bouger);
+  window.addEventListener('pointerup', lacher);
+  window.addEventListener('pointercancel', lacher);
 }
 
 async function archiverReponse(id, archive) {
@@ -359,6 +387,7 @@ function vuDepuisListe(d) {
 }
 
 function rendreListe() {
+  if (DEPLACE) return;   // v15 : redessinée au lâcher
   trierDemandes();
   if (!estDeputee()) return rendreEnvois();
   rendreFiltres();
@@ -600,16 +629,15 @@ function enregistrer(d, choix, commentaire, vocal, depuisListe) {
 function decider(choix, commentaire, vocal) {
   const d = S.ouverte;
   if (!d) return;
-  const avant = estInfo(d) ? infos() : arbitrages();
-  const rang = avant.indexOf(d);
   const ecranOuvert = !$('#fiche').hidden || !$('#lecteur').hidden;
   const ajout = enregistrer(d, choix, commentaire, vocal, !ecranOuvert);
-  const groupe = avant.filter(x => x !== d);
-  const suivante = ecranOuvert ? (groupe[rang] || groupe[0]) : null;
   rendreListe(); rendreAgenda();
-  // Tout refermer (feuille, fiche, pièce), puis ouvrir la suivante s'il y en a une.
+  // v15 (01/12/2026, JL : « quand elle rentre dans un arbitrage, et qu'elle dit oui non ou quoi après l'arbitrage
+  // s'archive et elle retourne sur la zone iu ya tous les autres arbitrages » ; « Mais justement je veux que ca
+  // reviennent à la liste ! ») : tout refermer (feuille, fiche, pièce) et revenir à la liste ; plus d'ouverture
+  // automatique de la demande suivante (v5).
   S.ouverte = null;
-  depiler(PILE.length, () => { if (suivante) ouvrirArbitrage(suivante.id); });
+  depiler(PILE.length);
   const qui = d.depose_par === 'Claude' || !d.depose_par ? "l'équipe" : d.depose_par;
   toast(choix === 'vu' ? 'Marqué comme vu.' : CHOIX[choix].lib + ' envoyé à ' + qui + (ajout ? '. Ajouté à l\'agenda.' : '.'), annulerDerniere);
 }

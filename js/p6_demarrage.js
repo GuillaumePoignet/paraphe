@@ -56,6 +56,9 @@ function rendreCote() {
   const alerte = $('#btn-alerte');
   if (alerte && !alerte.hidden) bas.push(item(alerte.textContent.trim() || 'Notifications', 'cloche', false, () => alerte.click()));
   if (!$('#btn-cle').hidden) bas.push(item('Clé pour mon IA', 'cle', false, () => ouvrirCleIA()));
+  // v15 : « Installer l'appli » (Chrome, Edge ; Safari sur Mac : la marche à suivre).
+  const installer = installation();
+  if (installer) bas.push(item('Installer l\'appli', 'telecharger', false, installer));
   if (!$('#btn-deco').hidden) bas.push(item('Se déconnecter', 'sortie', false, () => SOURCE.deconnexion()));
   if (bas.length) z.append(el('div', { class: 'c-groupe c-bas' }, bas));
 }
