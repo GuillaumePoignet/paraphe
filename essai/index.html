@@ -11,6 +11,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icones/192.png?v=7">
 <link rel="apple-touch-icon" href="icones/180.png?v=7">
+<!-- v15 (01/12/2026, JL : « Possible de faire une application pour l'ordi aussi ? ») : la proposition d'installation de Chrome ou Edge est gardée pour le bouton « Installer l'appli » du menu. -->
+<script>window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__installer = e; document.dispatchEvent(new Event('paraphe-installable')); });</script>
 <!--
   Appli de décision de la députée « Paraphe » (d'abord « À décider », nom choisi par JL le
   23/11/2026 ; renommée le 25/11/2026, JL : « changer le nom de l'appli pour lui donner un nom
